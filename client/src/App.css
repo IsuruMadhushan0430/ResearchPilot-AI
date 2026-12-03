@@ -1,0 +1,135 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0b1120;
+  color: #e5e7eb;
+  font-family: Arial, sans-serif;
+}
+
+.navbar {
+  height: 75px;
+  padding: 0 7%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #263248;
+}
+
+.navbar h2 span,
+.main-content h1 span {
+  color: #38bdf8;
+}
+
+.backend-status {
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.online,
+.offline {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+
+.online { background: #22c55e; }
+.offline { background: #ef4444; }
+
+.main-content {
+  max-width: 1050px;
+  margin: 75px auto;
+  padding: 0 25px;
+}
+
+.eyebrow {
+  color: #38bdf8;
+  letter-spacing: 2px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+h1 {
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.2;
+}
+
+.description {
+  max-width: 650px;
+  color: #94a3b8;
+  line-height: 1.8;
+}
+
+.research-card {
+  margin-top: 45px;
+  padding: 25px;
+  background: #151f32;
+  border: 1px solid #29384f;
+  border-radius: 12px;
+}
+
+.research-card label {
+  display: block;
+  margin-bottom: 15px;
+  font-weight: bold;
+}
+
+textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 15px;
+  resize: vertical;
+  background: #0b1120;
+  color: white;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  font: inherit;
+}
+
+button {
+  margin-top: 15px;
+  padding: 12px 20px;
+  background: #0284c7;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  cursor: not-allowed;
+}
+
+.research-card small {
+  display: block;
+  margin-top: 12px;
+  color: #94a3b8;
+}
+
+.agents-section {
+  margin-top: 55px;
+}
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+}
+
+.agent-card {
+  padding: 20px;
+  background: #151f32;
+  border: 1px solid #29384f;
+  border-radius: 10px;
+}
+
+.agent-card span {
+  color: #38bdf8;
+  font-size: 22px;
+}
+
+.agent-card p {
+  color: #94a3b8;
+  font-size: 13px;
+}
