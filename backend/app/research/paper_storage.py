@@ -115,3 +115,39 @@ def save_papers_to_project(
         "duplicates": duplicate_count,
         "linked_to_project": linked_count
     }
+
+def get_project_papers_with_ids(db, project_id: int):
+
+    from app.models.paper import Paper
+    from app.models.project_paper import ProjectPaper
+
+    records = (
+        db.query(Paper, ProjectPaper)
+        .join(
+            ProjectPaper,
+            ProjectPaper.paper_id == Paper.id
+        )
+        .filter(ProjectPaper.project_id == project_id)
+        .all()
+    )
+
+    results = []
+
+    for paper, project_paper in records:
+
+        results.append({
+            "paper_id": paper.id,
+            "title": paper.title,
+            "authors": paper.authors,
+            "abstract": paper.abstract,
+            "doi": paper.doi,
+            "publication_year": paper.publication_year,
+            "source": paper.source,
+            "paper_url": paper.paper_url,
+            "pdf_url": paper.pdf_url,
+            "is_open_access": (
+                bool(paper.pdf_url)
+            )
+        })
+
+    return results
