@@ -417,14 +417,50 @@ findings. You must inspect it carefully before answering.
 
 EVIDENCE ANALYSIS PROCEDURE:
 
+EVIDENCE ANALYSIS PROCEDURE:
+
 1. Read every supplied SOURCE individually.
-2. Identify the specific methods, models and techniques
-   mentioned in each source.
-3. Identify reported experiments, measurements and results.
-4. Identify limitations, challenges and technical problems.
-5. Identify research gaps explicitly discussed by the authors.
-6. Connect each extracted claim to its supporting SOURCE.
-7. Answer the research question using the extracted claims.
+
+2. Extract all explicitly named deep learning models,
+   algorithms, architectures and technical methods.
+
+3. Give priority to specific technical names rather than
+   generic descriptions of deep learning.
+
+4. Extract every reported numerical measurement,
+   including accuracy, precision, recall and other
+   performance metrics.
+
+5. Identify the exact application of each technique,
+   such as:
+   - Hazardous-zone detection.
+   - PPE and safety helmet detection.
+   - Unsafe activity recognition.
+   - Worker action recognition.
+   - Object detection and tracking.
+
+6. Identify the specific limitations described in
+   the evidence, including:
+   - Insufficient training data.
+   - Data quality problems.
+   - Overfitting.
+   - Data privacy and security.
+   - Model complexity.
+   - Expensive and time-consuming data annotation.
+   - Labelling errors and noisy data.
+
+7. Separate demonstrated techniques from general
+   descriptions of AI and deep learning.
+
+8. Extract research gaps explicitly identified
+   by the authors.
+
+9. Connect every extracted claim to its supporting
+   SOURCE number.
+
+10. Do not omit specific algorithms or numerical
+    results when they are explicitly available
+    in the supplied evidence.
 
 Do not conclude that evidence lacks specific information
 without carefully checking every source.
@@ -487,6 +523,38 @@ ADDITIONAL RULES:
 7. Do not describe missing information as a limitation
    unless the evidence supports that interpretation.
 
+CATEGORY CLASSIFICATION RULES:
+
+- main_findings:
+  Important findings directly relevant to the research question.
+
+- methodologies:
+  Research methods, study designs and experimental procedures.
+
+- technical_approaches:
+  Specific algorithms, models, architectures and technical
+  implementations.
+
+- reported_results:
+  Actual experimental outcomes, numerical measurements
+  and reported performance.
+
+- limitations:
+  Technical, practical and methodological limitations.
+
+- research_gaps:
+  Areas requiring further research, explicitly identified
+  or clearly supported by the evidence.
+
+Do not place general background information under limitations.
+
+Do not place proposed solutions under reported_results
+unless the evidence reports actual results.
+
+Do not confuse the use of PPE with a deep learning
+technique. PPE is a safety measure; detecting PPE is
+a possible computer vision application.
+
 For relevance_to_question:
 Explain how the retrieved evidence answers the question
 and identify any aspects that remain insufficiently covered.
@@ -538,6 +606,12 @@ Remember:
         user_prompt,
         output_format=ANALYSIS_OUTPUT_SCHEMA
     )
+
+    print("\n" + "=" * 60)
+    print("RAW ANALYSIS MODEL RESPONSE")
+    print("=" * 60)
+    print(response)
+    print("=" * 60 + "\n")
 
     try:
         analysis = parse_json_response(response)
@@ -704,22 +778,22 @@ Return ONLY the complete corrected JSON object.
 
 
         repaired_response = ollama_client.generate(
-            system_prompt,
+            repair_system_prompt,
             repair_user_prompt,
             output_format=ANALYSIS_OUTPUT_SCHEMA
         )
 
         try:
             repaired_analysis = parse_json_response(
-                repair_response
+                repaired_response
             )
 
         except (json.JSONDecodeError, ValueError) as error:
             print("\nJSON PARSING ERROR:")
             print(str(error))
 
-            print("\nRAW OLLAMA RESPONSE:")
-            print(response)
+            print("\nRAW REPAIRED OLLAMA RESPONSE:")
+            print(repaired_response)
 
             return {
                 "agent": "Analysis Agent",
