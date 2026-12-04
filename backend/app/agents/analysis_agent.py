@@ -133,6 +133,43 @@ ANALYSIS_OUTPUT_SCHEMA = {
     ]
 }
 
+EVIDENCE_EXTRACTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "facts": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "enum": [
+                            "methodology",
+                            "technical_approach",
+                            "application",
+                            "reported_result",
+                            "limitation",
+                            "research_gap"
+                        ]
+                    },
+                    "claim": {
+                        "type": "string"
+                    },
+                    "evidence_quote": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "category",
+                    "claim",
+                    "evidence_quote"
+                ]
+            }
+        }
+    },
+    "required": ["facts"]
+}
 
 # Generic placeholder claims that must never be accepted.
 PLACEHOLDER_PHRASES = [
@@ -320,6 +357,176 @@ def format_analysis_citations(analysis: dict) -> dict:
 
     return formatted_analysis
 
+def extract_evidence_facts(evidence: list[dict]) -> list[dict]:
+
+    extracted_facts = []
+
+    extraction_system_prompt = """
+You are an academic research evidence extraction specialist.
+
+Extract specific factual information from ONE research source.
+
+Your job is to identify every relevant fact, not to write
+a general summary.
+
+Extract:
+
+1. Research methodologies and study designs.
+2. Named deep learning algorithms and models.
+3. The exact application of each algorithm.
+4. All numerical experimental results.
+5. Technical and practical limitations.
+6. Explicit research gaps.
+
+IMPORTANT RULES:
+
+- Read the complete source carefully.
+- Extract specific named algorithms, not just general AI concepts.
+- Preserve exact numerical values and their meaning.
+- Do not omit precision, recall, accuracy or other metrics.
+- Separate algorithms from their applications.
+- PPE itself is not a deep learning algorithm.
+- Detecting safety helmets is a computer vision application.
+- Do not classify positive statements as limitations.
+- Do not classify future research recommendations as experimental results.
+- Do not invent facts.
+- Do not include information absent from the source.
+- Use concise, specific claims.
+- Include all relevant facts, even if several belong to the same category.
+
+EVIDENCE QUOTATION REQUIREMENTS:
+
+- Every extracted fact MUST include an evidence_quote.
+- evidence_quote must be copied word-for-word from the supplied source.
+- Do not invent, rewrite, or combine quotations.
+- The quotation must directly support the claim.
+- Keep quotations reasonably short but sufficiently specific.
+- If a fact cannot be supported by an exact quotation,
+  do not extract that fact.
+
+Return ONLY valid JSON matching the requested schema.
+"""
+
+    for item in evidence:
+
+        print(
+            f"Extracting facts from SOURCE "
+            f"{item['source_number']}..."
+        )
+
+        extraction_user_prompt = f"""
+SOURCE NUMBER: {item['source_number']}
+
+PAPER:
+{item['paper_title']}
+
+PAGE:
+{item['page_number']}
+
+SOURCE TEXT:
+{item['text'][:3500]}
+
+Extract all relevant research facts from this source.
+
+Pay special attention to:
+
+- Named algorithms and deep learning models.
+- What each algorithm is used to detect or recognize.
+- Exact numerical performance measurements.
+- Data and model limitations.
+- Research gaps.
+
+Do not summarize the entire paper.
+Extract individual, evidence-supported facts.
+
+Return the facts using the required JSON schema.
+"""
+
+        response = ollama_client.generate(
+            extraction_system_prompt,
+            extraction_user_prompt,
+            output_format=EVIDENCE_EXTRACTION_SCHEMA
+        )
+
+        try:
+            result = parse_json_response(response)
+
+        except (json.JSONDecodeError, ValueError) as error:
+            raise RuntimeError(
+                f"Evidence extraction failed for SOURCE "
+                f"{item['source_number']}: {error}"
+            )
+
+        if not isinstance(result, dict):
+            raise RuntimeError(
+                f"Invalid extraction response for SOURCE "
+                f"{item['source_number']}."
+            )
+
+        facts = result.get("facts")
+
+        if not isinstance(facts, list):
+            raise RuntimeError(
+                f"Missing facts list for SOURCE "
+                f"{item['source_number']}."
+            )
+
+        for fact in facts:
+
+            if not isinstance(fact, dict):
+                continue
+
+            category = fact.get("category")
+            claim = fact.get("claim")
+            evidence_quote = fact.get("evidence_quote")
+
+            allowed_categories = (
+                EVIDENCE_EXTRACTION_SCHEMA["properties"]
+                ["facts"]["items"]["properties"]["category"]["enum"]
+            )
+
+            if (
+                category not in allowed_categories
+                or not isinstance(claim, str)
+                or not claim.strip()
+                or not isinstance(evidence_quote, str)
+                or not evidence_quote.strip()
+            ):
+                continue
+
+            # Verify that the quotation actually exists
+            # in the original research source.
+
+            normalized_quote = " ".join(
+                evidence_quote.lower().split()
+            )
+
+            normalized_source = " ".join(
+                item["text"].lower().split()
+            )
+
+            if normalized_quote not in normalized_source:
+
+                print(
+                    f"Rejected unsupported fact from SOURCE "
+                    f"{item['source_number']}: {claim}"
+                )
+
+                continue
+
+            extracted_facts.append({
+                "category": category,
+                "claim": claim.strip(),
+                "evidence_quote": evidence_quote.strip(),
+                "source_number": item["source_number"]
+            })
+
+    print(
+        f"Evidence extraction completed: "
+        f"{len(extracted_facts)} facts extracted."
+    )
+
+    return extracted_facts
 
 def analyze_research(
     research_question: str,
@@ -386,6 +593,27 @@ Evidence:
 ==================================================
 """
 
+    # Step 2.5: Extract individual facts from each source.
+
+    print("\nStarting Evidence Extraction...")
+
+    extracted_facts = extract_evidence_facts(evidence)
+
+    extracted_facts_text = ""
+
+    for fact in extracted_facts:
+        extracted_facts_text += (
+            f"[SOURCE {fact['source_number']}] "
+            f"[{fact['category'].upper()}]\n"
+            f"CLAIM: {fact['claim']}\n"
+            f"EVIDENCE QUOTE: {fact['evidence_quote']}\n\n"
+        )
+
+    print("\nEXTRACTED RESEARCH FACTS:")
+    print("=" * 60)
+    print(extracted_facts_text)
+    print("=" * 60)
+
     # Step 3: Define the structured output format.
     # These are empty lists intentionally.
     # Ollama must generate actual claims from the evidence.
@@ -414,8 +642,6 @@ from the supplied evidence and answer the research question.
 
 IMPORTANT: The supplied evidence contains actual research
 findings. You must inspect it carefully before answering.
-
-EVIDENCE ANALYSIS PROCEDURE:
 
 EVIDENCE ANALYSIS PROCEDURE:
 
@@ -477,6 +703,14 @@ STRICT EVIDENCE RULES:
    direct evidence of worker safety monitoring.
 7. Report contradictions instead of guessing.
 8. Do not include unsupported claims.
+9. Use the EXTRACTED RESEARCH FACTS as a structured
+   guide to the important findings.
+10. Do not omit specific algorithms, applications,
+    numerical results or limitations present in
+    the extracted facts.
+11. Verify each extracted fact against the original
+    research evidence before including it.
+12. Preserve the original SOURCE NUMBERS.
 
 IMPORTANT SOURCE ATTRIBUTION RULES:
 
@@ -582,6 +816,9 @@ RESEARCH QUESTION:
 
 ORIGINAL RESEARCH EVIDENCE:
 {evidence_text}
+
+EXTRACTED RESEARCH FACTS:
+{extracted_facts_text}
 
 Return your analysis using this exact JSON structure:
 

@@ -7,7 +7,7 @@ OLLAMA_MODEL = "qwen2.5:3b"
 class OllamaClient:
 
     def __init__(self):
-        self.timeout = 600.0
+        self.timeout = 900.0
 
     def generate(
         self,
