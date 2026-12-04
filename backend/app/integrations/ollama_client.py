@@ -30,9 +30,10 @@ class OllamaClient:
             ],
             "stream": False,
             "options": {
-                "temperature": 0.2,
-                "num_ctx": 4096
-            },
+                "temperature": 0.1,
+                "num_ctx": 4096,
+                "num_predict": 700
+            }
         }
 
         if output_format is not None:

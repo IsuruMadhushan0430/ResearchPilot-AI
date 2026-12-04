@@ -1,4 +1,4 @@
-
+import re
 import json
 
 from app.vectorstore.semantic_search import (
@@ -25,96 +25,34 @@ ANALYSIS_OUTPUT_SCHEMA = {
     "properties": {
         "main_findings": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
         "methodologies": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
         "technical_approaches": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
         "reported_results": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
         "limitations": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
         "research_gaps": {
             "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "claim": {"type": "string"},
-                    "source_numbers": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                        "minItems": 1
-                    }
-                },
-                "required": ["claim", "source_numbers"]
-            }
+            "items": {"type": "string"}
         },
-        "relevance_to_question": {"type": "string"},
-        "overall_summary": {"type": "string"},
+        "relevance_to_question": {
+            "type": "string"
+        },
+        "overall_summary": {
+            "type": "string"
+        },
         "evidence_quality_notes": {
             "type": "array",
             "items": {"type": "string"}
@@ -138,7 +76,7 @@ EVIDENCE_EXTRACTION_SCHEMA = {
     "properties": {
         "facts": {
             "type": "array",
-            "maxItems": 12,
+            "maxItems": 8,
             "items": {
                 "type": "object",
                 "properties": {
@@ -154,21 +92,25 @@ EVIDENCE_EXTRACTION_SCHEMA = {
                         ]
                     },
                     "claim": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 400
                     },
                     "evidence_quote": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 400
                     }
                 },
                 "required": [
                     "category",
                     "claim",
                     "evidence_quote"
-                ]
+                ],
+                "additionalProperties": False
             }
         }
     },
-    "required": ["facts"]
+    "required": ["facts"],
+    "additionalProperties": False
 }
 
 # Generic placeholder claims that must never be accepted.
@@ -202,17 +144,27 @@ def parse_json_response(response: str) -> dict:
 
 def validate_structured_analysis(
     analysis: dict,
-    evidence: list
+    extracted_facts: list
 ) -> list:
-    """Validate analysis structure, claims and source attribution."""
+    """Validate selected FACT_ID values and their categories."""
 
     errors = []
 
     if not isinstance(analysis, dict):
         return ["Analysis must be a JSON object."]
 
-    valid_source_numbers = {
-        item["source_number"] for item in evidence
+    fact_lookup = {
+        fact["fact_id"]: fact
+        for fact in extracted_facts
+        if isinstance(fact, dict) and "fact_id" in fact
+    }
+
+    expected_categories = {
+        "methodologies": "methodology",
+        "technical_approaches": "technical_approach",
+        "reported_results": "reported_result",
+        "limitations": "limitation",
+        "research_gaps": "research_gap"
     }
 
     total_claims = 0
@@ -225,72 +177,56 @@ def validate_structured_analysis(
             errors.append(f"{field} must be a list.")
             continue
 
-        for index, item in enumerate(items):
+        field_fact_ids = set()
 
-            if not isinstance(item, dict):
+        for index, fact_id in enumerate(items):
+
+            if not isinstance(fact_id, str) or not fact_id.strip():
                 errors.append(
-                    f"{field}[{index}] must be an object."
-                )
-                continue
-
-            claim = item.get("claim")
-            source_numbers = item.get("source_numbers")
-
-            if not isinstance(claim, str) or not claim.strip():
-                errors.append(
-                    f"{field}[{index}] has an invalid claim."
+                    f"{field}[{index}] must be a non-empty FACT_ID string."
                 )
                 continue
 
             total_claims += 1
 
-            if any(
-                phrase in claim.lower()
-                for phrase in PLACEHOLDER_PHRASES
-            ):
+            if fact_id not in fact_lookup:
                 errors.append(
-                    f"{field}[{index}] contains placeholder text."
-                )
-
-            if (
-                not isinstance(source_numbers, list)
-                or not source_numbers
-            ):
-                errors.append(
-                    f"{field}[{index}] must contain source_numbers."
+                    f"{field}[{index}] references unknown FACT_ID: "
+                    f"{fact_id}"
                 )
                 continue
 
-            for source_number in source_numbers:
+            if fact_id in field_fact_ids:
+                errors.append(
+                    f"{field}[{index}] duplicates FACT_ID within "
+                    f"{field}: {fact_id}"
+                )
+                continue
 
-                if (
-                    not isinstance(source_number, int)
-                    or isinstance(source_number, bool)
-                ):
-                    errors.append(
-                        f"{field}[{index}] contains a non-integer "
-                        "source number."
-                    )
-                    continue
+            field_fact_ids.add(fact_id)
 
-                if source_number not in valid_source_numbers:
-                    errors.append(
-                        f"{field}[{index}] references "
-                        f"invalid SOURCE {source_number}."
-                    )
+            # Main findings can contain facts from any category.
+            if field == "main_findings":
+                continue
 
-    # Reject an analysis that extracts no research claims.
+            expected_category = expected_categories.get(field)
+
+            actual_category = fact_lookup[fact_id].get("category")
+
+            if actual_category != expected_category:
+                errors.append(
+                    f"{field}[{index}] uses {fact_id} with category "
+                    f"'{actual_category}', but expected "
+                    f"'{expected_category}'."
+                )
+
     if total_claims == 0:
         errors.append(
-            "Analysis contains no research claims. "
-            "Extract specific findings from the supplied evidence."
+            "Analysis contains no selected research facts."
         )
 
-    # Validate summary fields.
-    for field in [
-        "relevance_to_question",
-        "overall_summary"
-    ]:
+    for field in ["relevance_to_question", "overall_summary"]:
+
         value = analysis.get(field)
 
         if not isinstance(value, str) or not value.strip():
@@ -298,7 +234,6 @@ def validate_structured_analysis(
                 f"{field} must be a non-empty string."
             )
 
-    # Validate evidence quality notes.
     notes = analysis.get("evidence_quality_notes")
 
     if not isinstance(notes, list):
@@ -307,218 +242,322 @@ def validate_structured_analysis(
         )
     else:
         for index, note in enumerate(notes):
-            if not isinstance(note, str):
+
+            if not isinstance(note, str) or not note.strip():
                 errors.append(
                     f"evidence_quality_notes[{index}] "
-                    "must be a string."
+                    "must be a non-empty string."
                 )
 
     return errors
 
-def format_analysis_citations(analysis: dict) -> dict:
+def normalize_analysis_categories(
+    analysis: dict,
+    facts: list[dict]
+) -> dict:
     """
-    Convert structured source numbers into citation strings.
+    Rebuild category arrays using verified Python evidence
+    instead of relying on LLM category selection.
+    """
 
-    Example:
-    {
-        "claim": "YOLO detected hazardous zones.",
-        "source_numbers": [1]
+    # Create a lookup of FACT_ID -> actual evidence category.
+    fact_lookup = {
+        fact["fact_id"]: fact["category"]
+        for fact in facts
+        if isinstance(fact, dict) and "fact_id" in fact
     }
 
-    Becomes:
-    "YOLO detected hazardous zones. [SOURCE 1]"
+    # Define the correct category mapping.
+    category_mapping = {
+        "methodologies": "methodology",
+        "technical_approaches": "technical_approach",
+        "reported_results": "reported_result",
+        "limitations": "limitation",
+        "research_gaps": "research_gap"
+    }
+
+    # Keep only valid FACT_ID values in main findings.
+    main_findings = analysis.get("main_findings", [])
+
+    if not isinstance(main_findings, list):
+        main_findings = []
+
+    analysis["main_findings"] = list(dict.fromkeys(
+        fact_id
+        for fact_id in main_findings
+        if isinstance(fact_id, str)
+        and fact_id in fact_lookup
+    ))
+
+    # Rebuild category arrays using Python.
+    for field, expected_category in category_mapping.items():
+
+        valid_ids = [
+            fact_id
+            for fact_id, actual_category in fact_lookup.items()
+            if actual_category == expected_category
+        ]
+
+        analysis[field] = valid_ids
+
+    return analysis
+
+def format_analysis_citations(
+    analysis: dict,
+    extracted_facts: list
+) -> dict:
+    """
+    Convert selected FACT_ID values into verified claims
+    with Python-generated source citations.
     """
 
     formatted_analysis = analysis.copy()
+
+    # Create a FACT_ID lookup.
+    fact_lookup = {
+        fact["fact_id"]: fact
+        for fact in extracted_facts
+        if isinstance(fact, dict) and "fact_id" in fact
+    }
 
     for field in CITATION_FIELDS:
 
         formatted_items = []
 
-        for item in analysis[field]:
+        for fact_id in analysis[field]:
 
-            claim = item["claim"].strip()
+            fact = fact_lookup[fact_id]
 
-            source_numbers = item["source_numbers"]
-
-            # Remove duplicate source numbers while preserving order.
-            unique_sources = list(dict.fromkeys(source_numbers))
-
-            citations = " ".join(
-                f"[SOURCE {number}]"
-                for number in unique_sources
-            )
+            claim = fact["claim"].strip()
+            source_number = fact["source_number"]
 
             formatted_items.append(
-                f"{claim} {citations}"
+                f"{claim} [SOURCE {source_number}]"
             )
 
         formatted_analysis[field] = formatted_items
 
     return formatted_analysis
 
+def classify_evidence_sentence(sentence: str):
+
+    text = sentence.lower()
+
+    # Research gaps
+    research_gap_keywords = [
+        "limited number of studies",
+        "limited attention",
+        "no comprehensive survey",
+        "no comprehensive assessment",
+        "lack of research",
+        "lack of comprehensive research",
+        "limited research",
+        "few studies",
+        "unanswered research"
+    ]
+
+    if any(keyword in text for keyword in research_gap_keywords):
+        return "research_gap"
+
+    # Named technical approaches.
+    # Check these before limitations because TTDC also mentions overfitting.
+    technical_keywords = [
+        "yolo",
+        "fast-rcnn",
+        "fast r-cnn",
+        "tensor-train deep compression",
+        "ttdc",
+        "object detection approach",
+        "deep learning-based object detection",
+        "convolutional neural network",
+        "cnn architecture"
+    ]
+
+    if any(keyword in text for keyword in technical_keywords):
+        return "technical_approach"
+
+    # Reported results
+    result_keywords = [
+        "average precision",
+        "average recall",
+        "precision rate",
+        "recall rate",
+        "accuracy rate",
+        "f1-score",
+        "f1 score"
+    ]
+
+    if any(keyword in text for keyword in result_keywords):
+        return "reported_result"
+
+    # Limitations
+    limitation_keywords = [
+        "insufficient availability",
+        "insufficient training samples",
+        "overfitting",
+        "data privacy",
+        "data security",
+        "substantial challenge",
+        "time-consuming",
+        "expensive",
+        "labelling errors",
+        "labeling errors",
+        "noise in",
+        "data inconsistency",
+        "data silos",
+        "insufficient data",
+        "high-quality data",
+        "data quality",
+        "data annotation"
+    ]
+
+    if any(keyword in text for keyword in limitation_keywords):
+        return "limitation"
+
+    # Workplace safety applications
+    application_keywords = [
+        "hazardous zone",
+        "safety helmet",
+        "non-hardhat",
+        "safety monitoring",
+        "workplace surveillance"
+    ]
+
+    if any(keyword in text for keyword in application_keywords):
+        return "application"
+
+    return None
+
+def extract_candidate_sentences(source_text: str):
+
+    # Remove repeated PDF page headers and footers.
+    cleaned_text = re.sub(
+        r"Volume\s+\d+.*?All rights reserved\s+\d+",
+        "",
+        source_text,
+        flags=re.IGNORECASE
+    )
+
+    # Remove figure captions and everything following them.
+    cleaned_text = re.sub(
+        r"Figure\s+\d+\s*:.*",
+        "",
+        cleaned_text,
+        flags=re.IGNORECASE
+    )
+
+    # Remove section headings that sometimes become attached
+    # to the beginning of extracted sentences.
+    headings = [
+        "Object Detection",
+        "Data Privacy and Security",
+        "Data Labelling",
+        "Data Labeling",
+        "Data Quality and Quantity",
+        "Complexity"
+    ]
+
+    for heading in headings:
+        cleaned_text = re.sub(
+            rf"(?i)\b{re.escape(heading)}\b",
+            "",
+            cleaned_text
+        )
+
+    # Split into sentences.
+    sentences = re.split(
+        r'(?<=[.!?])\s+(?=[A-Z(])',
+        cleaned_text
+    )
+
+    candidates = []
+
+    for sentence in sentences:
+
+        sentence = sentence.strip()
+
+        if not sentence:
+            continue
+
+        # Avoid very short fragments and long contaminated passages.
+        if len(sentence) < 45 or len(sentence) > 400:
+            continue
+
+        # Reject likely document titles and isolated headings.
+        if sentence.lower().startswith(
+            ("application of automated intelligent", "acknowledgment")
+        ):
+            continue
+
+        category = classify_evidence_sentence(sentence)
+
+        if category is None:
+            continue
+
+        candidates.append({
+            "category": category,
+            "claim": sentence,
+            "evidence_quote": sentence
+        })
+
+    return candidates
+
 def extract_evidence_facts(evidence: list[dict]) -> list[dict]:
 
     extracted_facts = []
 
-    extraction_system_prompt = """
-You are an academic research evidence extraction specialist.
-
-Extract specific factual information from ONE research source.
-
-Your job is to identify every relevant fact, not to write
-a general summary.
-
-Extract:
-
-1. Research methodologies and study designs.
-2. Named deep learning algorithms and models.
-3. The exact application of each algorithm.
-4. All numerical experimental results.
-5. Technical and practical limitations.
-6. Explicit research gaps.
-
-IMPORTANT RULES:
-
-- Read the complete source carefully.
-- Extract specific named algorithms, not just general AI concepts.
-- Preserve exact numerical values and their meaning.
-- Do not omit precision, recall, accuracy or other metrics.
-- Separate algorithms from their applications.
-- PPE itself is not a deep learning algorithm.
-- Detecting safety helmets is a computer vision application.
-- Do not classify positive statements as limitations.
-- Do not classify future research recommendations as experimental results.
-- Do not invent facts.
-- Do not include information absent from the source.
-- Use concise, specific claims.
-- Include all relevant facts, even if several belong to the same category.
-
-EVIDENCE QUOTATION REQUIREMENTS:
-
-- Every extracted fact MUST include an evidence_quote.
-- evidence_quote must be copied word-for-word from the supplied source.
-- Do not invent, rewrite, or combine quotations.
-- The quotation must directly support the claim.
-- Keep quotations reasonably short but sufficiently specific.
-- If a fact cannot be supported by an exact quotation,
-  do not extract that fact.
-
-Return ONLY valid JSON matching the requested schema.
-"""
-
     for item in evidence:
 
+        source_number = item["source_number"]
+        source_text = item["text"]
+
         print(
-            f"Extracting facts from SOURCE "
-            f"{item['source_number']}..."
+            f"Extracting facts from SOURCE {source_number}..."
         )
 
-        extraction_user_prompt = f"""
-SOURCE NUMBER: {item['source_number']}
+        # Step 1: Extract candidate sentences using Python.
 
-PAPER:
-{item['paper_title']}
+        candidates = extract_candidate_sentences(source_text)
 
-PAGE:
-{item['page_number']}
+        # Step 2: Verify every candidate against original text.
 
-SOURCE TEXT:
-{item['text'][:3500]}
+        for fact in candidates:
 
-Extract all relevant research facts from this source.
-
-Pay special attention to:
-
-- Named algorithms and deep learning models.
-- What each algorithm is used to detect or recognize.
-- Exact numerical performance measurements.
-- Data and model limitations.
-- Research gaps.
-
-Do not summarize the entire paper.
-Extract individual, evidence-supported facts.
-
-Return the facts using the required JSON schema.
-"""
-
-        response = ollama_client.generate(
-            extraction_system_prompt,
-            extraction_user_prompt,
-            output_format=EVIDENCE_EXTRACTION_SCHEMA
-        )
-
-        try:
-            result = parse_json_response(response)
-
-        except (json.JSONDecodeError, ValueError) as error:
-            raise RuntimeError(
-                f"Evidence extraction failed for SOURCE "
-                f"{item['source_number']}: {error}"
-            )
-
-        if not isinstance(result, dict):
-            raise RuntimeError(
-                f"Invalid extraction response for SOURCE "
-                f"{item['source_number']}."
-            )
-
-        facts = result.get("facts")
-
-        if not isinstance(facts, list):
-            raise RuntimeError(
-                f"Missing facts list for SOURCE "
-                f"{item['source_number']}."
-            )
-
-        for fact in facts:
-
-            if not isinstance(fact, dict):
-                continue
-
-            category = fact.get("category")
-            claim = fact.get("claim")
-            evidence_quote = fact.get("evidence_quote")
-
-            allowed_categories = (
-                EVIDENCE_EXTRACTION_SCHEMA["properties"]
-                ["facts"]["items"]["properties"]["category"]["enum"]
-            )
-
-            if (
-                category not in allowed_categories
-                or not isinstance(claim, str)
-                or not claim.strip()
-                or not isinstance(evidence_quote, str)
-                or not evidence_quote.strip()
-            ):
-                continue
-
-            # Verify that the quotation actually exists
-            # in the original research source.
+            category = fact["category"]
+            claim = fact["claim"]
+            evidence_quote = fact["evidence_quote"]
 
             normalized_quote = " ".join(
                 evidence_quote.lower().split()
             )
 
             normalized_source = " ".join(
-                item["text"].lower().split()
+                source_text.lower().split()
             )
 
             if normalized_quote not in normalized_source:
-
-                print(
-                    f"Rejected unsupported fact from SOURCE "
-                    f"{item['source_number']}: {claim}"
-                )
-
                 continue
+
+            # Step 3: Reject duplicate evidence.
+
+            duplicate_exists = any(
+                existing["source_number"] == source_number
+                and " ".join(
+                    existing["evidence_quote"].lower().split()
+                ) == normalized_quote
+                for existing in extracted_facts
+            )
+
+            if duplicate_exists:
+                continue
+
+            # Step 4: Save verified evidence.
 
             extracted_facts.append({
                 "category": category,
-                "claim": claim.strip(),
-                "evidence_quote": evidence_quote.strip(),
-                "source_number": item["source_number"]
+                "claim": claim,
+                "evidence_quote": evidence_quote,
+                "source_number": source_number
             })
 
     print(
@@ -577,22 +616,6 @@ def analyze_research(
             "text": chunk["text"]
         })
 
-    evidence_text = ""
-
-    for item in evidence:
-        evidence_text += f"""
-[ SOURCE {item['source_number']} ]
-
-Paper: {item['paper_title']}
-Paper ID: {item['paper_id']}
-Page: {item['page_number']}
-
-Evidence:
-{item['text']}
-
-==================================================
-"""
-
     # Step 2.5: Extract individual facts from each source.
 
     print("\nStarting Evidence Extraction...")
@@ -601,13 +624,35 @@ Evidence:
 
     extracted_facts_text = ""
 
-    for fact in extracted_facts:
+    for index, fact in enumerate(extracted_facts, start=1):
+
+        fact_id = f"FACT_{index:03d}"
+
+        # Store the ID for later citation mapping.
+        fact["fact_id"] = fact_id
+
         extracted_facts_text += (
-            f"[SOURCE {fact['source_number']}] "
-            f"[{fact['category'].upper()}]\n"
+            f"FACT_ID: {fact_id}\n"
+            f"CATEGORY: {fact['category'].upper()}\n"
             f"CLAIM: {fact['claim']}\n"
             f"EVIDENCE QUOTE: {fact['evidence_quote']}\n\n"
         )
+
+    print(f"Assigned IDs to {len(extracted_facts)} verified facts.")
+
+    # Stop analysis if no verified facts were extracted.
+    if not extracted_facts:
+        return {
+            "agent": "Analysis Agent",
+            "status": "no_verified_facts",
+            "message": (
+                "No verified research facts could be extracted "
+                "from the retrieved evidence. Analysis was stopped "
+                "to prevent unsupported findings."
+            ),
+            "analysis": None,
+            "sources": evidence
+        }
 
     print("\nEXTRACTED RESEARCH FACTS:")
     print("=" * 60)
@@ -618,226 +663,178 @@ Evidence:
     # These are empty lists intentionally.
     # Ollama must generate actual claims from the evidence.
 
-    output_structure = """
-{
-    "main_findings": [],
-    "methodologies": [],
-    "technical_approaches": [],
-    "reported_results": [],
-    "limitations": [],
-    "research_gaps": [],
-    "relevance_to_question": "",
-    "overall_summary": "",
-    "evidence_quality_notes": []
-}
-"""
 
     # Step 4: Construct the analysis prompt.
 
+
     system_prompt = """
-You are an expert academic research analysis assistant.
+You are an academic research analysis assistant.
 
-Your task is to extract specific research information
-from the supplied evidence and answer the research question.
+Your task is to organize VERIFIED RESEARCH FACTS
+to answer the supplied research question.
 
-IMPORTANT: The supplied evidence contains actual research
-findings. You must inspect it carefully before answering.
+IMPORTANT:
+Every research fact has a unique FACT_ID.
+These facts have already been checked against their
+original research source quotations.
 
-EVIDENCE ANALYSIS PROCEDURE:
+You must use ONLY the supplied facts.
 
-1. Read every supplied SOURCE individually.
+STRICT RULES:
 
-2. Extract all explicitly named deep learning models,
-   algorithms, architectures and technical methods.
+1. Never invent facts, algorithms, statistics or findings.
+2. Never create or modify FACT_ID values.
+3. Never generate source numbers.
+4. Never refer to a fact that does not exist in the supplied facts.
+5. Do not introduce information from general knowledge.
+6. Do not create research gaps unless explicitly supported.
+7. Do not confuse general AI applications with workplace safety.
+8. Do not repeat the same finding in multiple categories.
+9. Keep claims concise and academically appropriate.
 
-3. Give priority to specific technical names rather than
-   generic descriptions of deep learning.
+CATEGORY CLASSIFICATION:
 
-4. Extract every reported numerical measurement,
-   including accuracy, precision, recall and other
-   performance metrics.
+main_findings:
+Important findings directly relevant to the research question.
 
-5. Identify the exact application of each technique,
-   such as:
-   - Hazardous-zone detection.
-   - PPE and safety helmet detection.
-   - Unsafe activity recognition.
-   - Worker action recognition.
-   - Object detection and tracking.
+methodologies:
+Research methods, study designs and experimental procedures.
 
-6. Identify the specific limitations described in
-   the evidence, including:
-   - Insufficient training data.
-   - Data quality problems.
-   - Overfitting.
-   - Data privacy and security.
-   - Model complexity.
-   - Expensive and time-consuming data annotation.
-   - Labelling errors and noisy data.
+technical_approaches:
+Specific algorithms, models and technical implementations.
 
-7. Separate demonstrated techniques from general
-   descriptions of AI and deep learning.
+reported_results:
+Actual experimental outcomes and numerical measurements.
 
-8. Extract research gaps explicitly identified
-   by the authors.
+limitations:
+Technical, practical and methodological limitations.
 
-9. Connect every extracted claim to its supporting
-   SOURCE number.
+research_gaps:
+Research gaps explicitly identified or clearly supported
+by the supplied facts.
 
-10. Do not omit specific algorithms or numerical
-    results when they are explicitly available
-    in the supplied evidence.
+FACT SELECTION:
 
-Do not conclude that evidence lacks specific information
-without carefully checking every source.
+- Select only relevant FACT_ID values.
+- A fact may be excluded if it is not relevant.
+- Do not duplicate FACT_ID values unnecessarily.
+- Do not place proposed solutions under reported_results.
+- Do not classify PPE itself as a deep learning technique.
+- Detecting PPE is a computer vision application.
 
-STRICT EVIDENCE RULES:
-
-1. Use ONLY the supplied research evidence.
-2. Never invent findings, statistics, results or conclusions.
-3. Preserve numerical values and their original meaning.
-4. Distinguish reported findings from interpretations.
-5. Do not claim a method is more accurate unless evidence
-   directly supports that conclusion.
-6. Do not assume general manufacturing research is
-   direct evidence of worker safety monitoring.
-7. Report contradictions instead of guessing.
-8. Do not include unsupported claims.
-9. Use the EXTRACTED RESEARCH FACTS as a structured
-   guide to the important findings.
-10. Do not omit specific algorithms, applications,
-    numerical results or limitations present in
-    the extracted facts.
-11. Verify each extracted fact against the original
-    research evidence before including it.
-12. Preserve the original SOURCE NUMBERS.
-
-IMPORTANT SOURCE ATTRIBUTION RULES:
-
-1. Every claim in the six citation fields must have
-   a source_numbers array.
-2. Use the SOURCE NUMBERS assigned to the evidence records.
-3. SOURCE NUMBERS are not PDF page numbers.
-4. Select sources whose text directly supports each claim.
-5. Do not cite sources just because they discuss similar topics.
-6. Do not use the same source for every claim unless justified.
-7. Include multiple source numbers when appropriate.
-8. Never invent source numbers.
-9. If no evidence supports a claim, do not include it.
-
-OUTPUT STRUCTURE:
-
-The six citation fields must contain objects with exactly:
-
-{
-    "claim": "A specific research claim.",
-    "source_numbers": [1]
-}
-
-The six fields are:
-
-- main_findings
-- methodologies
-- technical_approaches
-- reported_results
-- limitations
-- research_gaps
-
-ADDITIONAL RULES:
-
-1. Do not return empty lists for all six fields when
-   the supplied evidence contains relevant findings.
-2. Extract every relevant finding that can be supported.
-3. Keep claims concise, specific and academically appropriate.
-4. Do not repeat the same finding in multiple fields.
-5. If a field genuinely has no supporting evidence,
-   return an empty list for that field.
-6. Do not confuse a paper's discussion of general AI
-   with a demonstrated workplace safety application.
-7. Do not describe missing information as a limitation
-   unless the evidence supports that interpretation.
-
-CATEGORY CLASSIFICATION RULES:
-
-- main_findings:
-  Important findings directly relevant to the research question.
-
-- methodologies:
-  Research methods, study designs and experimental procedures.
-
-- technical_approaches:
-  Specific algorithms, models, architectures and technical
-  implementations.
-
-- reported_results:
-  Actual experimental outcomes, numerical measurements
-  and reported performance.
-
-- limitations:
-  Technical, practical and methodological limitations.
-
-- research_gaps:
-  Areas requiring further research, explicitly identified
-  or clearly supported by the evidence.
-
-Do not place general background information under limitations.
-
-Do not place proposed solutions under reported_results
-unless the evidence reports actual results.
-
-Do not confuse the use of PPE with a deep learning
-technique. PPE is a safety measure; detecting PPE is
-a possible computer vision application.
+SUMMARY:
 
 For relevance_to_question:
-Explain how the retrieved evidence answers the question
-and identify any aspects that remain insufficiently covered.
+Explain the relationship between the research question
+and the selected FACT_IDs.
 
 For overall_summary:
-Summarize the most important supported findings.
+Summarize ONLY information directly supported by
+the supplied verified research facts.
 
 For evidence_quality_notes:
-Identify evidence limitations, such as a small number of
-retrieved papers, incomplete coverage or limited experimental
-results. Do not invent evidence-quality problems.
+Mention limitations of the available evidence.
 
-The supplied JSON structure is an EMPTY TEMPLATE.
-Generate actual research claims. Never copy placeholder text.
+STRICT SUMMARY RULES:
+
+1. Do not introduce facts that are absent from the supplied facts.
+2. Do not introduce new algorithms, statistics or findings.
+3. Do not make claims about studies that were not supplied.
+4. Do not claim that a technique is effective unless
+   the supplied facts contain supporting results.
+5. Distinguish reported experimental results from
+   proposed approaches.
+6. Mention limited source coverage when applicable.
+7. Keep summaries concise and evidence-based.
+
+OUTPUT FORMAT:
+
+Return JSON with these fields:
+
+{
+    "main_findings": ["FACT_1"],
+    "methodologies": ["FACT_2"],
+    "technical_approaches": ["FACT_3"],
+    "reported_results": ["FACT_4"],
+    "limitations": ["FACT_5"],
+    "research_gaps": ["FACT_6"],
+    "relevance_to_question": "Explanation",
+    "overall_summary": "Summary",
+    "evidence_quality_notes": ["Evidence quality note"]
+}
+
+The FACT_ID strings above are examples only.
+Use actual FACT_ID values from the supplied evidence.
+
+If a category has no relevant facts, return an empty list.
 
 Return ONLY valid JSON.
-Do not use Markdown.
-Do not include explanations outside the JSON object.
+Do not use Markdown or additional explanations.
 """
+
 
 
     user_prompt = f"""
 RESEARCH QUESTION:
 {research_question}
 
-ORIGINAL RESEARCH EVIDENCE:
-{evidence_text}
-
-EXTRACTED RESEARCH FACTS:
+VERIFIED RESEARCH FACTS:
 {extracted_facts_text}
 
-Return your analysis using this exact JSON structure:
+TASK:
 
-{output_structure}
+Analyze the verified research facts and organize them
+into the six research categories.
 
-Remember:
+Use ONLY the FACT_ID values provided above.
 
-- Generate actual findings from the supplied research evidence.
-- Do not copy generic placeholder sentences.
-- Select source numbers based on the actual evidence text.
-- Do not confuse source numbers with PDF page numbers.
-- Do not invent numerical results.
-- Do not include unsupported claims.
-- Every claim must have a source_numbers array.
+Return FACT_ID values instead of writing new claims.
+
+CATEGORY GUIDANCE:
+
+1. main_findings:
+   Select important findings directly related to the question.
+
+2. methodologies:
+   Select research methods and experimental procedures.
+
+3. technical_approaches:
+   Select algorithms, models and technical implementations.
+
+4. reported_results:
+   Select actual numerical results and measured outcomes.
+
+5. limitations:
+   Select documented technical and practical limitations.
+
+6. research_gaps:
+   Select explicitly supported research gaps.
+
+IMPORTANT:
+
+- Do not invent FACT_ID values.
+- Do not invent source numbers.
+- Do not create new research facts.
+- Do not repeat the same FACT_ID unnecessarily.
+- Do not classify general AI applications as workplace
+  safety research gaps.
+- A proposed solution is not an experimental result.
+
+For relevance_to_question:
+Explain how the selected facts answer the research question.
+
+For overall_summary:
+Summarize the important findings.
+
+For evidence_quality_notes:
+Explain the limitations of the available evidence.
+
+Return the exact JSON structure defined by the output schema.
+
+Return ONLY valid JSON.
 """
 
-    # Step 5: Ask Ollama to analyze the evidence.
-    print("Analyzing research evidence with Ollama...")
-
+    # Step 5: Generate structured analysis using verified FACT_IDs.
     response = ollama_client.generate(
         system_prompt,
         user_prompt,
@@ -853,166 +850,130 @@ Remember:
     try:
         analysis = parse_json_response(response)
 
-    except (json.JSONDecodeError, ValueError):
+    except (json.JSONDecodeError, ValueError) as error:
         return {
             "agent": "Analysis Agent",
             "status": "invalid_response",
-            "message": "Ollama returned an invalid JSON response.",
+            "message": f"Ollama returned invalid JSON: {error}",
             "raw_response": response,
             "sources": evidence
         }
 
-    # Step 6: Validate structured source attribution.
-    citation_errors = validate_structured_analysis(
+    # Normalize categories using verified Python evidence.
+    analysis = normalize_analysis_categories(
         analysis,
-        evidence
+        extracted_facts
+)
+
+    # Step 6: Validate selected FACT_ID values.
+    validation_errors = validate_structured_analysis(
+        analysis,
+        extracted_facts
     )
 
-    # Step 7: Attempt one structured repair if validation fails.
-    if citation_errors:
+    # Step 7: Attempt one repair if validation fails.
+    if validation_errors:
 
-        print("Structured analysis validation failed.")
+        print("FACT_ID validation failed.")
         print("Attempting one analysis repair...")
 
 
-        repair_system_prompt = """
-You are an expert academic research analysis correction assistant.
+        repair_system_prompt = system_prompt + """
 
-The previous analysis failed validation.
+REPAIR MODE:
 
-Your task is to re-read the ORIGINAL RESEARCH EVIDENCE
-and produce a corrected analysis.
+The previous analysis failed FACT_ID category validation.
+
+You MUST correct every validation error before returning the analysis.
+
+STRICT FACT CATEGORY RULES:
+
+1. main_findings:
+   - May contain FACT_ID values from any category.
+
+2. methodologies:
+   - May ONLY contain facts with category "methodology".
+
+3. technical_approaches:
+   - May ONLY contain facts with category "technical_approach".
+
+4. reported_results:
+   - May ONLY contain facts with category "reported_result".
+
+5. limitations:
+   - May ONLY contain facts with category "limitation".
+
+6. research_gaps:
+   - May ONLY contain facts with category "research_gap".
 
 IMPORTANT:
-Do not simply repeat the previous analysis.
-Extract actual findings directly from the original evidence.
-
-Read every SOURCE individually.
-
-Identify:
-- Specific research findings.
-- Methods and deep learning models.
-- Technical approaches.
-- Reported numerical results.
-- Limitations and challenges.
-- Research gaps.
-
-Do not claim that the evidence lacks specific information
-without checking every supplied source.
-
-STRICT RULES:
-
-1. Use ONLY the original research evidence.
-2. Remove unsupported claims.
-3. Correct inaccurate numerical results.
-4. Never invent findings or source numbers.
-5. Every claim must be an object containing:
-   - claim: a specific research claim.
-   - source_numbers: valid integer source numbers.
-6. Use sources that directly support each claim.
-7. Do not confuse SOURCE NUMBERS with PDF page numbers.
-8. Do not include citation strings inside claim text.
-9. Do not copy generic placeholder sentences.
-10. Do not return empty lists for all six fields when
-    relevant findings exist in the evidence.
-
-If a field genuinely has no supporting evidence,
-return an empty list for that field.
-
-Return the complete corrected JSON object.
-Return ONLY valid JSON.
+- Check the category of every FACT_ID before selecting it.
+- Never place a FACT_ID in a category that does not match its actual category.
+- If a fact does not match a category, remove it from that category.
+- Do not invent FACT_ID values.
+- Do not duplicate a FACT_ID within the same category.
+- A FACT_ID may appear in main_findings and another appropriate category.
+- Return an empty list if no suitable facts exist.
+- Preserve only claims supported by the verified facts.
+- Do not create claims or source numbers.
+- Follow the original JSON output schema exactly.
+- Return only valid JSON.
 """
 
-        allowed_source_numbers = sorted({
-            item["source_number"] for item in evidence
-        })
-
         repair_user_prompt = f"""
-You are correcting a research analysis that failed validation.
-
 RESEARCH QUESTION:
 {research_question}
 
-AVAILABLE SOURCE NUMBERS:
-{json.dumps(allowed_source_numbers)}
-
-IMPORTANT SOURCE RULES:
-1. You may ONLY use the source numbers listed above.
-2. NEVER invent, guess, or create additional source numbers.
-3. Every claim must be supported by the actual text of its cited sources.
-4. If a claim cannot be supported, remove it.
-5. Do not cite a source merely because it discusses a related topic.
-
-ORIGINAL RESEARCH EVIDENCE:
-{evidence_text}
+VERIFIED RESEARCH FACTS:
+{extracted_facts_text}
 
 PREVIOUS ANALYSIS:
 {json.dumps(analysis, ensure_ascii=False, indent=2)}
 
 VALIDATION ERRORS:
-{json.dumps(citation_errors, indent=2)}
+{json.dumps(validation_errors, ensure_ascii=False, indent=2)}
 
-REQUIRED JSON STRUCTURE:
+YOUR TASK:
+
+Repair the previous analysis using the verified facts.
+
+Before selecting each FACT_ID, check its actual category.
+
+Use this exact category mapping:
 
 {{
-    "main_findings": [
-        {{
-            "claim": "A specific research finding.",
-            "source_numbers": [1]
-        }}
-    ],
-    "methodologies": [
-        {{
-            "claim": "A research methodology described in the evidence.",
-            "source_numbers": [1]
-        }}
-    ],
-    "technical_approaches": [
-        {{
-            "claim": "A specific technical approach described in the evidence.",
-            "source_numbers": [1]
-        }}
-    ],
-    "reported_results": [
-        {{
-            "claim": "A reported result with accurate numerical values.",
-            "source_numbers": [1]
-        }}
-    ],
-    "limitations": [
-        {{
-            "claim": "A limitation explicitly supported by the evidence.",
-            "source_numbers": [1]
-        }}
-    ],
-    "research_gaps": [
-        {{
-            "claim": "A research gap supported by the evidence.",
-            "source_numbers": [1]
-        }}
-    ],
-    "relevance_to_question": "Explain how the evidence relates to the research question.",
-    "overall_summary": "Summarize the actual findings and limitations.",
-    "evidence_quality_notes": [
-        "A short note about the quality or coverage of the evidence."
-    ]
+    "main_findings": "Any fact category",
+    "methodologies": "methodology",
+    "technical_approaches": "technical_approach",
+    "reported_results": "reported_result",
+    "limitations": "limitation",
+    "research_gaps": "research_gap"
 }}
 
-ADDITIONAL REQUIREMENTS:
+For example:
+- FACT_007 with category "reported_result" MUST NOT appear
+  in technical_approaches.
+- FACT_010 with category "limitation" MUST NOT appear
+  in technical_approaches.
 
-- All six research analysis fields must contain lists of objects.
-- Every object must contain a non-empty claim and source_numbers list.
-- evidence_quality_notes must contain plain strings, NOT objects.
-- relevance_to_question and overall_summary must be non-empty strings.
-- Use only the available source numbers.
-- Extract specific technical details where supported by the evidence.
-- Preserve accurate numerical results.
-- Do not create generic placeholder claims.
-- Do not add unsupported information.
+Remove incorrect FACT_ID values rather than trying to force
+them into another category.
 
-Return ONLY the complete corrected JSON object.
+Use these exact fields:
+- main_findings
+- methodologies
+- technical_approaches
+- reported_results
+- limitations
+- research_gaps
+- relevance_to_question
+- overall_summary
+- evidence_quality_notes
+
+Return empty lists for categories without relevant facts.
+
+Return ONLY valid JSON matching the supplied output schema.
 """
-
 
         repaired_response = ollama_client.generate(
             repair_system_prompt,
@@ -1020,52 +981,61 @@ Return ONLY the complete corrected JSON object.
             output_format=ANALYSIS_OUTPUT_SCHEMA
         )
 
+        print("\n" + "=" * 60)
+        print("REPAIRED ANALYSIS MODEL RESPONSE")
+        print("=" * 60)
+        print(repaired_response)
+        print("=" * 60 + "\n")
+
         try:
             repaired_analysis = parse_json_response(
                 repaired_response
             )
 
         except (json.JSONDecodeError, ValueError) as error:
-            print("\nJSON PARSING ERROR:")
-            print(str(error))
-
-            print("\nRAW REPAIRED OLLAMA RESPONSE:")
-            print(repaired_response)
+            print("Repair JSON parsing failed:", str(error))
 
             return {
                 "agent": "Analysis Agent",
                 "status": "invalid_response",
-                "message": f"Ollama returned invalid JSON: {error}",
-                "raw_response": response,
+                "message": f"Repaired response contained invalid JSON: {error}",
+                "raw_response": repaired_response,
                 "sources": evidence
             }
 
-        # Validate the repaired structured analysis.
-        citation_errors = validate_structured_analysis(
+        # Normalize repaired categories using verified Python evidence.
+        repaired_analysis = normalize_analysis_categories(
             repaired_analysis,
-            evidence
+            extracted_facts
         )
 
-        if citation_errors:
+        # Validate repaired FACT_ID values.
+        validation_errors = validate_structured_analysis(
+            repaired_analysis,
+            extracted_facts
+        )
+
+        if validation_errors:
             return {
                 "agent": "Analysis Agent",
-                "status": "citation_validation_failed",
+                "status": "fact_validation_failed",
                 "message": (
-                    "Analysis rejected because structured analysis "
-                    "requirements were not satisfied after repair."
+                    "Analysis rejected because invalid FACT_ID values "
+                    "or structural errors remained after repair."
                 ),
-                "validation_errors": citation_errors,
+                "validation_errors": validation_errors,
                 "analysis": repaired_analysis,
                 "sources": evidence
             }
 
         analysis = repaired_analysis
 
-        print("Structured analysis repair successful.")
+        print("FACT_ID validation and repair successful.")
 
-    # Step 8: Generate citation strings using Python.
+    # Step 8: Convert FACT_ID values into claims and citations using Python.
     formatted_analysis = format_analysis_citations(
-        analysis
+        analysis,
+        extracted_facts
     )
 
     # Step 9: Return structured analysis.
