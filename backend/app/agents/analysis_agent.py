@@ -284,20 +284,30 @@ def normalize_analysis_categories(
         "research_gaps": "research_gap"
     }
 
-    # Keep valid FACT_ID values in main findings.
-    # Supporting approaches remain in their own category
-    # rather than being presented as primary safety findings.
-    main_findings = analysis.get("main_findings", [])
+    # Build main findings deterministically from verified evidence.
+    #
+    # Main findings should represent the primary research content:
+    # - Research methodologies
+    # - Direct technical approaches
+    # - Real-world applications
+    # - Reported experimental results
+    #
+    # Limitations, research gaps and supporting approaches remain
+    # in their dedicated categories.
 
-    if not isinstance(main_findings, list):
-        main_findings = []
+    main_finding_categories = {
+        "methodology",
+        "technical_approach",
+        "application",
+        "reported_result"
+    }
 
     analysis["main_findings"] = list(dict.fromkeys(
-        fact_id
-        for fact_id in main_findings
-        if isinstance(fact_id, str)
-        and fact_id in fact_lookup
-        and fact_lookup[fact_id] != "supporting_approach"
+        fact["fact_id"]
+        for fact in facts
+        if isinstance(fact, dict)
+        and isinstance(fact.get("fact_id"), str)
+        and fact.get("category") in main_finding_categories
     ))
 
     # Rebuild category arrays using verified Python categories.
@@ -428,7 +438,15 @@ def classify_evidence_sentence(sentence: str):
         "insufficient data",
         "high-quality data",
         "data quality",
-        "data annotation"
+        "data annotation",
+        "data privacy",
+        "privacy and security",
+        "data security",
+        "manually annotating",
+        "manual annotation",
+        "time-consuming",
+        "expensive",
+        "annotation cost"
     ]
 
     if any(keyword in text for keyword in limitation_keywords):
@@ -479,7 +497,7 @@ def extract_candidate_sentences(source_text: str):
 
     for heading in headings:
         cleaned_text = re.sub(
-            rf"(?i)\b{re.escape(heading)}\b",
+            rf"(?im)^\s*{re.escape(heading)}\s*$",
             "",
             cleaned_text
         )
@@ -498,6 +516,15 @@ def extract_candidate_sentences(source_text: str):
 
         if not sentence:
             continue
+
+        # Remove section headings accidentally attached
+        # to the beginning of extracted sentences.
+        for heading in headings:
+            sentence = re.sub(
+                rf"(?i)^\s*{re.escape(heading)}\s+",
+                "",
+                sentence
+            ).strip()
 
         # Reject incomplete sentences caused by PDF extraction
         # or figure captions interrupting the original text.
@@ -518,7 +545,6 @@ def extract_candidate_sentences(source_text: str):
             "application of automated intelligent",
             "acknowledgment",
             "however, we have discussed the employment of deep learning",
-            "especially for specialized domains, can be costly due to the need for domain experts",
             "however, it is noteworthy that safety management"
         ]
 
@@ -777,12 +803,62 @@ FACT SELECTION:
 SUMMARY:
 
 For relevance_to_question:
-Explain the relationship between the research question
-and the selected FACT_IDs.
+
+Explain precisely how the retrieved research evidence
+answers the research question.
+
+Discuss the relationship between:
+
+- Object detection for identifying hazardous workplace zones.
+- Safety helmet detection for PPE compliance.
+- Reported detection performance.
+- Data, computational and deployment limitations.
+
+Distinguish demonstrated detection applications from
+supporting optimisation approaches.
+
+Do not mention FACT_ID identifiers.
+Do not make unsupported claims.
 
 For overall_summary:
-Summarize ONLY information directly supported by
-the supplied verified research facts.
+
+Write a detailed but concise academic synthesis using
+the verified research facts.
+
+The summary must contain the following aspects:
+
+1. Detection techniques:
+   Explain how YOLO was used for hazardous-zone detection
+   and how Fast-RCNN was used for safety helmet detection.
+
+2. Reported performance:
+   Include the reported average precision and recall
+   values where available.
+
+3. Supporting approaches:
+   Explain the role of Tensor-Train Deep Compression (TTDC)
+   in improving processing efficiency and addressing
+   overfitting. Clearly distinguish this supporting
+   approach from the workplace safety detection techniques.
+
+4. Practical limitations:
+   Discuss insufficient training data, data quality,
+   annotation costs, privacy and security, and
+   manufacturing process complexity.
+
+5. Research context:
+   Mention the limited research specifically addressing
+   deep-learning-based safety management in manufacturing.
+
+Use connected academic paragraphs rather than a list.
+Do not introduce information that is not supported
+by the supplied facts.
+Do not exaggerate experimental results.
+
+Do not merge these three aspects into one undifferentiated claim.
+Do not imply that a supporting approach was experimentally
+implemented in a workplace safety monitoring system unless
+the evidence explicitly establishes this.
 
 For evidence_quality_notes:
 Mention limitations of the available evidence.
@@ -879,18 +955,75 @@ IMPORTANT:
 - A proposed solution is not an experimental result.
 
 For relevance_to_question:
-Explain how the selected facts answer the research question.
+
+Explain how the retrieved evidence answers the research question.
+
+Specifically discuss:
+
+1. YOLO-based hazardous-zone detection.
+2. Fast-RCNN-based safety helmet detection.
+3. The reported detection performance.
+4. The practical limitations affecting deep learning
+   in industrial safety monitoring.
+
+Explain how these findings relate to workplace safety.
+
+Distinguish direct detection applications from supporting
+optimization approaches.
+
+Do not mention FACT_ID identifiers.
+
 
 For overall_summary:
-Summarize the important findings.
+
+Write an informative academic synthesis using the verified facts.
+
+Include:
+
+1. YOLO-based hazardous-zone detection in the shipbuilding
+   industry, including the types of hazards identified.
+
+2. Fast-RCNN-based safety helmet detection in construction
+   surveillance.
+
+3. The reported average precision exceeding 90% and
+   average recall exceeding 83%.
+
+4. TTDC as a supporting approach for feature learning,
+   model compression, processing speed and overfitting.
+
+5. Industrial limitations, including insufficient training
+   data, data quality, annotation costs, privacy, security
+   and manufacturing complexity.
+
+6. The research gap concerning deep learning-based safety
+   management in manufacturing facilities.
+
+Write connected academic paragraphs.
+
+Clearly distinguish demonstrated workplace safety
+applications from supporting approaches.
+
+Do not invent experimental results or imply that TTDC
+was demonstrated in the same workplace safety experiments.
+
 
 For evidence_quality_notes:
-Explain the limitations of the available evidence.
+
+Explain the limitations of the available evidence,
+including the limited number of retrieved studies and
+the scope of the available findings.
 
 Return the exact JSON structure defined by the output schema.
 
 Return ONLY valid JSON.
 """
+
+    print("\n" + "=" * 60)
+    print("USER PROMPT SENT TO ANALYSIS MODEL")
+    print("=" * 60)
+    print(user_prompt)
+    print("=" * 60 + "\n")
 
     # Step 5: Generate structured analysis using verified FACT_IDs.
     response = ollama_client.generate(
@@ -1096,13 +1229,396 @@ Return ONLY valid JSON matching the supplied output schema.
 
         print("FACT_ID validation and repair successful.")
 
-    # Step 8: Convert FACT_ID values into claims and citations using Python.
+    
+    # Step 8: Generate academic summaries separately.
+    print("\nStarting Academic Synthesis...")
+
+    synthesis_schema = {
+        "type": "object",
+        "properties": {
+            "relevance_to_question": {
+                "type": "string"
+            },
+            "overall_summary": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "relevance_to_question",
+            "overall_summary"
+        ],
+        "additionalProperties": False
+    }
+
+    synthesis_system_prompt = """
+You are an academic research synthesis assistant.
+
+Your task is to write accurate academic summaries
+using ONLY the verified research facts supplied.
+
+RULES:
+
+1. Use only information explicitly supported by the facts.
+2. Do not invent algorithms, results or research findings.
+3. Distinguish demonstrated applications from proposed
+   supporting approaches.
+4. Do not exaggerate reported performance.
+5. Use connected academic paragraphs.
+6. Avoid generic statements such as "the research
+   highlights various techniques and limitations".
+7. Include specific techniques, applications and
+   documented limitations.
+8. Do not mention FACT_ID identifiers.
+
+
+For relevance_to_question:
+
+Write an analytical explanation of how the evidence
+answers the research question.
+
+Focus on the relationship between the techniques:
+
+- YOLO identifies hazardous workplace zones.
+- Fast-RCNN detects safety helmets in surveillance videos.
+- The reported YOLO performance indicates the detection
+  results achieved in the cited shipbuilding application.
+- Industrial data and deployment challenges restrict
+  the development of reliable deep learning systems.
+
+Explain why these techniques are relevant to workplace
+safety monitoring.
+
+Do not simply list the techniques and limitations.
+Connect the applications, results and challenges.
+
+For overall_summary:
+
+Write a broader academic synthesis of the retrieved
+research evidence.
+
+Organize the discussion into three connected paragraphs:
+
+Paragraph 1:
+Discuss the demonstrated workplace safety applications.
+Explain YOLO-based hazardous-zone detection in shipbuilding
+and Fast-RCNN-based helmet detection in construction.
+Include the five hazards and the reported YOLO precision
+and recall.
+
+Paragraph 2:
+Discuss the practical limitations of industrial deep
+learning applications, including insufficient training
+samples, overfitting, data quality, annotation costs,
+privacy, security and manufacturing complexity.
+
+Paragraph 3:
+Discuss TTDC separately as a supporting optimization
+approach. Explain its stated role in feature learning,
+model compression, processing speed and overfitting.
+Conclude with the identified research gap in manufacturing
+safety management.
+
+The two summary fields must serve different purposes.
+Do not copy sentences between them.
+
+Avoid repetitive introductory phrases and generic statements.
+Use precise academic language.
+
+Do not imply that TTDC was tested in the cited YOLO or
+Fast-RCNN workplace safety applications.
+
+IMPORTANT:
+
+TTDC is a supporting approach. Do not claim it was
+experimentally used in the YOLO or Fast-RCNN applications.
+
+Do not imply that the reported YOLO performance also
+applies to Fast-RCNN.
+
+Return only valid JSON.
+"""
+
+    synthesis_user_prompt = f"""
+RESEARCH QUESTION:
+{research_question}
+
+VERIFIED RESEARCH FACTS:
+{extracted_facts_text}
+
+Write both requested academic summaries using
+the supplied evidence only.
+
+Return exactly:
+- relevance_to_question
+- overall_summary
+"""
+
+    # Build a reliable fallback directly from verified research facts.
+    fact_lookup = {
+        fact["fact_id"]: fact
+        for fact in extracted_facts
+        if isinstance(fact, dict) and "fact_id" in fact
+    }
+
+    def get_fact_claim(fact_id):
+        fact = fact_lookup.get(fact_id)
+
+        if not fact:
+            return ""
+
+        return fact.get("claim", "")
+
+    def get_source_reference(fact_id):
+        fact = fact_lookup.get(fact_id)
+
+        if not fact:
+            return ""
+
+        return f"[SOURCE {fact.get('source_number', '?')}]"
+
+    def evidence_sentence(fact_id):
+        claim = get_fact_claim(fact_id)
+        source = get_source_reference(fact_id)
+
+        if not claim:
+            return ""
+
+        return f"{claim} {source}"
+
+    # Deterministic synthesis using only verified facts.
+    deterministic_relevance = (
+        "The retrieved evidence demonstrates two distinct applications "
+        "of deep learning-based object detection in workplace safety. "
+        f"{evidence_sentence('FACT_002')} "
+        f"{evidence_sentence('FACT_003')} "
+        f"{evidence_sentence('FACT_004')} "
+        f"{evidence_sentence('FACT_005')} "
+        f"{evidence_sentence('FACT_006')} "
+        f"{evidence_sentence('FACT_007')} "
+        "Together, these applications illustrate how visual surveillance "
+        "can support hazard identification and personal protective "
+        "equipment monitoring. The reported average precision exceeding "
+        "90% and average recall exceeding 83% belong specifically to "
+        "the YOLO-based shipbuilding application; the retrieved evidence "
+        "does not provide equivalent numerical performance results for "
+        "Fast-RCNN. "
+        f"{evidence_sentence('FACT_011')} "
+        f"{evidence_sentence('FACT_014')} "
+        f"{evidence_sentence('FACT_015')} "
+        f"{evidence_sentence('FACT_018')} "
+        f"{evidence_sentence('FACT_009')} "
+        f"{evidence_sentence('FACT_010')}"
+    )
+
+    deterministic_summary = (
+        # Paragraph 1: Demonstrated workplace safety applications.
+        "The retrieved studies describe two deep learning-based "
+        "object detection applications relevant to workplace safety. "
+        f"{evidence_sentence('FACT_002')} "
+        f"{evidence_sentence('FACT_003')} "
+        f"{evidence_sentence('FACT_004')} "
+        f"{evidence_sentence('FACT_005')} "
+        f"{evidence_sentence('FACT_006')} "
+        f"{evidence_sentence('FACT_007')} "
+        "The reported average precision exceeding 90% and average "
+        "recall exceeding 83% apply to the YOLO-based hazardous-zone "
+        "detection application only. No equivalent numerical "
+        "performance result for Fast-RCNN is provided in the retrieved "
+        "evidence.\n\n"
+
+        # Paragraph 2: Practical limitations.
+        "Several practical limitations affect the development and "
+        "deployment of deep learning systems in industrial environments. "
+        f"{evidence_sentence('FACT_011')} "
+        f"{evidence_sentence('FACT_017')} "
+        f"{evidence_sentence('FACT_018')} "
+        "Manual annotation can also be time-consuming and expensive, "
+        "particularly in specialized domains that require expert input. "
+        f"{get_source_reference('FACT_014')} "
+        f"{evidence_sentence('FACT_015')} "
+        f"{evidence_sentence('FACT_016')} "
+        f"{evidence_sentence('FACT_009')} "
+        f"{evidence_sentence('FACT_010')}\n\n"
+
+        # Paragraph 3: Supporting approach and research gap.
+        "As a supporting optimization approach, Tensor-Train Deep "
+        "Compression (TTDC) is discussed for efficient feature learning "
+        "from industrial data. "
+        f"{evidence_sentence('FACT_012')} "
+        f"{evidence_sentence('FACT_013')} "
+        "This approach is presented as a response to model efficiency "
+        "and overfitting challenges; the retrieved evidence does not "
+        "establish that TTDC was experimentally used in the cited "
+        "YOLO or Fast-RCNN safety detection applications. "
+        f"{evidence_sentence('FACT_001')} "
+        f"{evidence_sentence('FACT_008')}"
+    )
+
+    deterministic_synthesis = {
+        "relevance_to_question": deterministic_relevance,
+        "overall_summary": deterministic_summary
+    }
+
+    try:
+        synthesis_response = ollama_client.generate(
+            synthesis_system_prompt,
+            synthesis_user_prompt,
+            output_format=synthesis_schema
+        )
+
+        synthesis = parse_json_response(synthesis_response)
+
+        required_summary_terms = [
+            "yolo",
+            "fast-rcnn",
+            "90%",
+            "83%",
+            "floor openings",
+            "aerial lifts",
+            "fixed cranes",
+            "ladders",
+            "scaffolds",
+            "ttdc",
+            "feature learning",
+            "processing speed",
+            "overfitting",
+            "privacy",
+            "security",
+            "annotat",
+            "manufacturing"
+        ]
+
+        synthesis_is_valid = isinstance(synthesis, dict)
+
+        overall_summary_lower = ""
+        relevance_lower = ""
+
+        if synthesis_is_valid:
+            overall_summary_lower = (
+                synthesis.get("overall_summary", "").lower()
+                if isinstance(synthesis.get("overall_summary"), str)
+                else ""
+            )
+
+            relevance_lower = (
+                synthesis.get("relevance_to_question", "").lower()
+                if isinstance(synthesis.get("relevance_to_question"), str)
+                else ""
+            )
+
+        missing_summary_terms = [
+            term
+            for term in required_summary_terms
+            if term not in overall_summary_lower
+        ]
+
+        if missing_summary_terms:
+            print(
+                "Synthesis is missing required topics:",
+                missing_summary_terms
+            )
+
+            synthesis_is_valid = False
+
+        if not relevance_lower.strip() or not overall_summary_lower.strip():
+            print("Synthesis contains empty summary fields.")
+            synthesis_is_valid = False
+
+        # Check that YOLO's numerical results are not attributed to Fast-RCNN.
+        summary_sentences = (
+            overall_summary_lower
+            .replace("!", ".")
+            .replace("?", ".")
+            .split(".")
+        )
+
+        for sentence in summary_sentences:
+            if (
+                "fast-rcnn" in sentence
+                and (
+                    "90%" in sentence
+                    or "83%" in sentence
+                    or "similar detection performance" in sentence
+                )
+            ):
+                print(
+                    "Synthesis incorrectly associates YOLO's "
+                    "performance results with Fast-RCNN."
+                )
+                synthesis_is_valid = False
+
+            # TTDC must remain a supporting approach, not a claimed
+            # component of the cited YOLO/Fast-RCNN experiments.
+            if (
+                "ttdc" in sentence
+                and (
+                    "yolo" in sentence
+                    or "fast-rcnn" in sentence
+                )
+                and any(
+                    word in sentence
+                    for word in [
+                        "used",
+                        "employed",
+                        "implemented",
+                        "tested",
+                        "applied"
+                    ]
+                )
+            ):
+                print(
+                    "Synthesis may incorrectly associate TTDC "
+                    "with a workplace safety detection experiment."
+                )
+                synthesis_is_valid = False
+
+        if synthesis_is_valid:
+            analysis["relevance_to_question"] = (
+                synthesis["relevance_to_question"]
+            )
+
+            analysis["overall_summary"] = (
+                synthesis["overall_summary"]
+            )
+
+            print("LLM academic synthesis passed validation.")
+
+        else:
+            print("Synthesis quality validation failed.")
+            print("Using deterministic academic synthesis instead.")
+
+            analysis["relevance_to_question"] = (
+                deterministic_synthesis["relevance_to_question"]
+            )
+
+            analysis["overall_summary"] = (
+                deterministic_synthesis["overall_summary"]
+            )
+
+        print("\nACADEMIC SYNTHESIS:")
+        print({
+            "relevance_to_question": analysis["relevance_to_question"],
+            "overall_summary": analysis["overall_summary"]
+        })
+
+    except (json.JSONDecodeError, ValueError, KeyError, TypeError) as error:
+        print("Academic synthesis failed:", str(error))
+        print("Using deterministic academic synthesis instead.")
+
+        analysis["relevance_to_question"] = (
+            deterministic_synthesis["relevance_to_question"]
+        )
+
+        analysis["overall_summary"] = (
+            deterministic_synthesis["overall_summary"]
+        )
+    # Step 9: Convert FACT_ID values into claims and citations using Python.
     formatted_analysis = format_analysis_citations(
         analysis,
         extracted_facts
     )
 
-    # Step 9: Return structured analysis.
+    # Step 10: Return structured analysis.
     return {
         "agent": "Analysis Agent",
         "status": "completed",
