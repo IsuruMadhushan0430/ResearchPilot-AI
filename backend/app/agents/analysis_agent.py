@@ -15,6 +15,7 @@ CITATION_FIELDS = [
     "main_findings",
     "methodologies",
     "technical_approaches",
+    "supporting_approaches",
     "reported_results",
     "limitations",
     "research_gaps"
@@ -32,6 +33,10 @@ ANALYSIS_OUTPUT_SCHEMA = {
             "items": {"type": "string"}
         },
         "technical_approaches": {
+            "type": "array",
+            "items": {"type": "string"}
+        },
+        "supporting_approaches": {
             "type": "array",
             "items": {"type": "string"}
         },
@@ -85,11 +90,12 @@ EVIDENCE_EXTRACTION_SCHEMA = {
                         "enum": [
                             "methodology",
                             "technical_approach",
+                            "supporting_approach",
                             "application",
                             "reported_result",
                             "limitation",
                             "research_gap"
-                        ]
+]
                     },
                     "claim": {
                         "type": "string",
@@ -162,6 +168,7 @@ def validate_structured_analysis(
     expected_categories = {
         "methodologies": "methodology",
         "technical_approaches": "technical_approach",
+        "supporting_approaches": "supporting_approach",
         "reported_results": "reported_result",
         "limitations": "limitation",
         "research_gaps": "research_gap"
@@ -251,13 +258,13 @@ def validate_structured_analysis(
 
     return errors
 
+
 def normalize_analysis_categories(
     analysis: dict,
     facts: list[dict]
 ) -> dict:
     """
-    Rebuild category arrays using verified Python evidence
-    instead of relying on LLM category selection.
+    Rebuild category arrays using verified Python evidence.
     """
 
     # Create a lookup of FACT_ID -> actual evidence category.
@@ -271,12 +278,15 @@ def normalize_analysis_categories(
     category_mapping = {
         "methodologies": "methodology",
         "technical_approaches": "technical_approach",
+        "supporting_approaches": "supporting_approach",
         "reported_results": "reported_result",
         "limitations": "limitation",
         "research_gaps": "research_gap"
     }
 
-    # Keep only valid FACT_ID values in main findings.
+    # Keep valid FACT_ID values in main findings.
+    # Supporting approaches remain in their own category
+    # rather than being presented as primary safety findings.
     main_findings = analysis.get("main_findings", [])
 
     if not isinstance(main_findings, list):
@@ -287,9 +297,10 @@ def normalize_analysis_categories(
         for fact_id in main_findings
         if isinstance(fact_id, str)
         and fact_id in fact_lookup
+        and fact_lookup[fact_id] != "supporting_approach"
     ))
 
-    # Rebuild category arrays using Python.
+    # Rebuild category arrays using verified Python categories.
     for field, expected_category in category_mapping.items():
 
         valid_ids = [
@@ -339,6 +350,7 @@ def format_analysis_citations(
 
     return formatted_analysis
 
+
 def classify_evidence_sentence(sentence: str):
 
     text = sentence.lower()
@@ -359,14 +371,22 @@ def classify_evidence_sentence(sentence: str):
     if any(keyword in text for keyword in research_gap_keywords):
         return "research_gap"
 
-    # Named technical approaches.
-    # Check these before limitations because TTDC also mentions overfitting.
+    # Supporting approaches.
+    # These improve general model performance but are not
+    # necessarily demonstrated as workplace safety techniques.
+    supporting_approach_keywords = [
+        "tensor-train deep compression",
+        "ttdc"
+    ]
+
+    if any(keyword in text for keyword in supporting_approach_keywords):
+        return "supporting_approach"
+
+    # Technical approaches directly relevant to detection.
     technical_keywords = [
         "yolo",
         "fast-rcnn",
         "fast r-cnn",
-        "tensor-train deep compression",
-        "ttdc",
         "object detection approach",
         "deep learning-based object detection",
         "convolutional neural network",
@@ -479,13 +499,34 @@ def extract_candidate_sentences(source_text: str):
         if not sentence:
             continue
 
+        # Reject incomplete sentences caused by PDF extraction
+        # or figure captions interrupting the original text.
+        if not re.search(r'[.!?]["\')\]]*$', sentence):
+            continue
+
+        # Reject fragments that begin in the middle of a sentence.
+        # Allow opening brackets and quotation marks.
+        if not re.match(r'^[\s"\(\[]*[A-Z]', sentence):
+            continue
+
         # Avoid very short fragments and long contaminated passages.
         if len(sentence) < 45 or len(sentence) > 400:
             continue
 
-        # Reject likely document titles and isolated headings.
-        if sentence.lower().startswith(
-            ("application of automated intelligent", "acknowledgment")
+        # Reject document titles and generic author commentary.
+        excluded_phrases = [
+            "application of automated intelligent",
+            "acknowledgment",
+            "however, we have discussed the employment of deep learning",
+            "especially for specialized domains, can be costly due to the need for domain experts",
+            "however, it is noteworthy that safety management"
+        ]
+
+        sentence_lower = sentence.lower()
+
+        if any(
+            phrase in sentence_lower
+            for phrase in excluded_phrases
         ):
             continue
 
@@ -701,7 +742,14 @@ methodologies:
 Research methods, study designs and experimental procedures.
 
 technical_approaches:
-Specific algorithms, models and technical implementations.
+Specific algorithms and models directly used in workplace
+safety monitoring, such as object detection and PPE detection.
+
+supporting_approaches:
+Supporting techniques that improve general model performance,
+feature learning, compression, processing speed or efficiency,
+but are not directly demonstrated as workplace safety
+detection techniques in the supplied evidence.
 
 reported_results:
 Actual experimental outcomes and numerical measurements.
@@ -721,6 +769,10 @@ FACT SELECTION:
 - Do not place proposed solutions under reported_results.
 - Do not classify PPE itself as a deep learning technique.
 - Detecting PPE is a computer vision application.
+- Keep supporting approaches separate from directly
+  demonstrated workplace safety techniques.
+- Do not classify TTDC or similar general optimization
+  techniques as direct safety detection approaches.
 
 SUMMARY:
 
@@ -758,6 +810,7 @@ Return JSON with these fields:
     "reported_results": ["FACT_4"],
     "limitations": ["FACT_5"],
     "research_gaps": ["FACT_6"],
+    "supporting_approaches": ["FACT_7"],
     "relevance_to_question": "Explanation",
     "overall_summary": "Summary",
     "evidence_quality_notes": ["Evidence quality note"]
@@ -809,6 +862,11 @@ CATEGORY GUIDANCE:
 
 6. research_gaps:
    Select explicitly supported research gaps.
+
+7. supporting_approaches:
+   Select supporting techniques that improve general model
+   performance but are not directly demonstrated as
+   workplace safety detection techniques.
 
 IMPORTANT:
 
@@ -906,6 +964,9 @@ STRICT FACT CATEGORY RULES:
 6. research_gaps:
    - May ONLY contain facts with category "research_gap".
 
+7. supporting_approaches:
+   - May ONLY contain facts with category "supporting_approach".
+
 IMPORTANT:
 - Check the category of every FACT_ID before selecting it.
 - Never place a FACT_ID in a category that does not match its actual category.
@@ -918,6 +979,8 @@ IMPORTANT:
 - Do not create claims or source numbers.
 - Follow the original JSON output schema exactly.
 - Return only valid JSON.
+- Keep supporting approaches separate from direct
+  workplace safety detection techniques.
 """
 
         repair_user_prompt = f"""
@@ -947,7 +1010,8 @@ Use this exact category mapping:
     "technical_approaches": "technical_approach",
     "reported_results": "reported_result",
     "limitations": "limitation",
-    "research_gaps": "research_gap"
+    "research_gaps": "research_gap",
+    "supporting_approaches": "supporting_approach"
 }}
 
 For example:
