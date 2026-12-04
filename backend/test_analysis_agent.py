@@ -25,7 +25,8 @@ try:
     result = analyze_research(
         research_question=research_question,
         project_id=project_id,
-        max_chunks=10
+        max_chunks=5,
+        paper_ids=[2]
     )
 
     print("\nANALYSIS AGENT RESULT")

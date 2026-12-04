@@ -7,9 +7,14 @@ OLLAMA_MODEL = "qwen2.5:3b"
 class OllamaClient:
 
     def __init__(self):
-        self.timeout = 300.0
+        self.timeout = 600.0
 
-    def generate(self, system_prompt: str, user_prompt: str) -> str:
+    def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        output_format=None
+    ) -> str:
 
         payload = {
             "model": OLLAMA_MODEL,
@@ -27,8 +32,11 @@ class OllamaClient:
             "options": {
                 "temperature": 0.2,
                 "num_ctx": 4096
-            }
+            },
         }
+
+        if output_format is not None:
+            payload["format"] = output_format
 
         try:
             response = httpx.post(

@@ -6,11 +6,13 @@ from app.document_processing.embedding_generator import (
 )
 
 
+
 def search_relevant_chunks(
     query: str,
     project_id: int = None,
     limit: int = 5,
-    score_threshold: float = 0.30
+    score_threshold: float = 0.30,
+    paper_ids: list[int] = None
 ):
 
     if not query or not query.strip():
@@ -19,27 +21,39 @@ def search_relevant_chunks(
     if limit < 1 or limit > 50:
         raise ValueError("Limit must be between 1 and 50.")
 
-    # Convert research question into an embedding.
     query_vector = (
         embedding_generator.generate_query_embedding(query)
     )
 
-    # Restrict results to the selected project when provided.
     query_filter = None
+    must_conditions = []
+
+    from qdrant_client.models import (
+        Filter,
+        FieldCondition,
+        MatchValue,
+        MatchAny
+    )
 
     if project_id is not None:
-        from qdrant_client.models import Filter, FieldCondition, MatchValue
-
-        query_filter = Filter(
-            must=[
-                FieldCondition(
-                    key="project_id",
-                    match=MatchValue(value=project_id)
-                )
-            ]
+        must_conditions.append(
+            FieldCondition(
+                key="project_id",
+                match=MatchValue(value=project_id)
+            )
         )
 
-    # Search Qdrant.
+    if paper_ids:
+        must_conditions.append(
+            FieldCondition(
+                key="paper_id",
+                match=MatchAny(any=paper_ids)
+            )
+        )
+
+    if must_conditions:
+        query_filter = Filter(must=must_conditions)
+
     response = client.query_points(
         collection_name=QDRANT_COLLECTION,
         query=query_vector,
@@ -52,7 +66,6 @@ def search_relevant_chunks(
     results = []
 
     for point in response.points:
-
         payload = point.payload or {}
 
         results.append({
