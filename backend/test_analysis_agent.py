@@ -1,4 +1,5 @@
 
+import time
 from pprint import pprint
 
 from app.agents.analysis_agent import analyze_research
@@ -20,6 +21,9 @@ print(research_question)
 
 print("\nStarting Analysis Agent...")
 
+# Start execution timer
+start_time = time.perf_counter()
+
 try:
 
     result = analyze_research(
@@ -29,6 +33,11 @@ try:
         paper_ids=[2]
     )
 
+    # Stop execution timer
+    end_time = time.perf_counter()
+
+    execution_time = end_time - start_time
+
     print("\nANALYSIS AGENT RESULT")
     print("-" * 65)
 
@@ -36,9 +45,20 @@ try:
 
     print("\nAnalysis status:", result["status"])
 
+    print("\nEXECUTION PERFORMANCE")
+    print("-" * 65)
+    print(f"Total execution time: {execution_time:.2f} seconds")
+    print(f"Total execution time: {execution_time / 60:.2f} minutes")
+
 except Exception as error:
+
+    end_time = time.perf_counter()
+
+    execution_time = end_time - start_time
 
     print("\nANALYSIS AGENT ERROR")
     print(str(error))
+
+    print(f"\nExecution time before error: {execution_time:.2f} seconds")
 
 print("\nANALYSIS AGENT TEST COMPLETED!")
