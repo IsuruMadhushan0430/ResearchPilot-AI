@@ -260,22 +260,25 @@ def validate_structured_analysis(
     return errors
 
 
+
 def normalize_analysis_categories(
     analysis: dict,
     facts: list[dict]
 ) -> dict:
     """
     Rebuild category arrays using verified Python evidence.
+
+    Main findings include only concrete techniques, specific
+    workplace safety applications, and reported results.
     """
 
-    # Create a lookup of FACT_ID -> actual evidence category.
     fact_lookup = {
         fact["fact_id"]: fact["category"]
         for fact in facts
-        if isinstance(fact, dict) and "fact_id" in fact
+        if isinstance(fact, dict)
+        and "fact_id" in fact
     }
 
-    # Define the correct category mapping.
     category_mapping = {
         "methodologies": "methodology",
         "technical_approaches": "technical_approach",
@@ -285,33 +288,69 @@ def normalize_analysis_categories(
         "research_gaps": "research_gap"
     }
 
-    # Build main findings deterministically from verified evidence.
-    #
-    # Main findings should represent the primary research content:
-    # - Research methodologies
-    # - Direct technical approaches
-    # - Real-world applications
-    # - Reported experimental results
-    #
-    # Limitations, research gaps and supporting approaches remain
-    # in their dedicated categories.
+    # Specific technical methods worth highlighting as findings.
+    specific_techniques = [
+        "yolo",
+        "fast-rcnn",
+        "faster-rcnn",
+        "object detection",
+        "helmet detection",
+        "hazardous zone",
+        "non-hardhat",
+        "object recognition",
+        "object re-identification",
+        "action recognition"
+    ]
 
-    main_finding_categories = {
-        "methodology",
-        "technical_approach",
-        "application",
-        "reported_result"
-    }
+    main_finding_ids = []
 
-    analysis["main_findings"] = list(dict.fromkeys(
-        fact["fact_id"]
-        for fact in facts
-        if isinstance(fact, dict)
-        and isinstance(fact.get("fact_id"), str)
-        and fact.get("category") in main_finding_categories
-    ))
+    for fact in facts:
 
-    # Rebuild category arrays using verified Python categories.
+        if not isinstance(fact, dict):
+            continue
+
+        fact_id = fact.get("fact_id")
+        category = fact.get("category")
+        claim = fact.get("claim", "").lower()
+
+        if not isinstance(fact_id, str):
+            continue
+
+        # Reported experimental results are always relevant.
+        if category == "reported_result":
+            main_finding_ids.append(fact_id)
+            continue
+
+        # Technical approaches must describe a specific technique
+        # or an actual implementation, not a general definition.
+        if category == "technical_approach":
+
+            has_specific_technique = any(
+                technique in claim
+                for technique in specific_techniques
+            )
+
+            describes_actual_method = any(
+                phrase in claim
+                for phrase in [
+                    "introduced a method",
+                    "utilized the",
+                    "employed the",
+                    "used the",
+                    "trained images",
+                    "detect safety helmets",
+                    "identifying instances"
+                ]
+            )
+
+            if has_specific_technique or describes_actual_method:
+                main_finding_ids.append(fact_id)
+
+    analysis["main_findings"] = list(
+        dict.fromkeys(main_finding_ids)
+    )
+
+    # Rebuild the remaining category arrays.
     for field, expected_category in category_mapping.items():
 
         valid_ids = [
@@ -362,110 +401,307 @@ def format_analysis_citations(
     return formatted_analysis
 
 
+
+
 def classify_evidence_sentence(sentence: str):
+    import re
 
-    text = sentence.lower()
+    text = re.sub(r"\s+", " ", sentence.lower()).strip()
 
-    # Research gaps
-    research_gap_keywords = [
-        "limited number of studies",
-        "limited attention",
-        "no comprehensive survey",
-        "no comprehensive assessment",
-        "lack of research",
-        "lack of comprehensive research",
-        "limited research",
-        "few studies",
-        "unanswered research"
+    def matches(patterns):
+        return any(re.search(pattern, text) for pattern in patterns)
+
+    # 0. Exclude recommendation-only statements.
+    # These should not be classified as research limitations.
+    recommendation_patterns = [
+        r"^\s*organizations must\b",
+        r"^\s*organizations should\b",
+        r"^\s*researchers should\b",
+        r"^\s*researchers must\b",
+        r"^\s*we recommend\b",
+        r"^\s*it is recommended\b",
+        r"^\s*it is suggested\b",
+        r"^\s*one should\b",
+        r"^\s*this can be achieved by\b",
+        r"^\s*this should be achieved by\b",
+        r"^\s*to overcome this challenge\b",
+        r"^\s*to address this challenge\b",
+        r"^\s*to mitigate this issue\b",
     ]
 
-    if any(keyword in text for keyword in research_gap_keywords):
-        return "research_gap"
+    if matches(recommendation_patterns):
+        return None
 
-    # Supporting approaches.
-    # These improve general model performance but are not
-    # necessarily demonstrated as workplace safety techniques.
-    supporting_approach_keywords = [
-        "tensor-train deep compression",
-        "ttdc"
+    # 1. Reported results
+    result_patterns = [
+        r"\baverage precision\b",
+        r"\baverage recall\b",
+        r"\bprecision rate\b",
+        r"\brecall rate\b",
+        r"\baccuracy rate\b",
+        r"\bf1[- ]score\b",
+        r"\broc[- ]auc\b",
+        r"\bauc\b",
+        r"\brmse\b",
+        r"\bmae\b",
+        r"\bexperimental results\b",
+        r"\bresults demonstrate\b",
+        r"\bresults indicate\b",
+        r"\bresults show\b",
+        r"\bperformance evaluation\b",
+        r"\boutperformed\b",
+        r"\bstatistically significant improvement\b",
+        r"\bachieved an accuracy\b",
+        r"\bachieved a precision\b",
+        r"\bachieved a recall\b",
     ]
 
-    if any(keyword in text for keyword in supporting_approach_keywords):
-        return "supporting_approach"
-
-    # Technical approaches directly relevant to detection.
-    technical_keywords = [
-        "yolo",
-        "fast-rcnn",
-        "fast r-cnn",
-        "object detection approach",
-        "deep learning-based object detection",
-        "convolutional neural network",
-        "cnn architecture"
-    ]
-
-    if any(keyword in text for keyword in technical_keywords):
-        return "technical_approach"
-
-    # Reported results
-    result_keywords = [
-        "average precision",
-        "average recall",
-        "precision rate",
-        "recall rate",
-        "accuracy rate",
-        "f1-score",
-        "f1 score"
-    ]
-
-    if any(keyword in text for keyword in result_keywords):
+    if matches(result_patterns):
         return "reported_result"
 
-    # Limitations
-    limitation_keywords = [
-        "insufficient availability",
-        "insufficient training samples",
-        "overfitting",
-        "data privacy",
-        "data security",
-        "substantial challenge",
-        "time-consuming",
-        "expensive",
-        "labelling errors",
-        "labeling errors",
-        "noise in",
-        "data inconsistency",
-        "data silos",
-        "insufficient data",
-        "high-quality data",
-        "data quality",
-        "data annotation",
-        "data privacy",
-        "privacy and security",
-        "data security",
-        "manually annotating",
-        "manual annotation",
-        "time-consuming",
-        "expensive",
-        "annotation cost"
+    # 2. Explicit research gaps
+    # Generic recommendations for future work are excluded.
+    research_gap_patterns = [
+        r"\blimited number of studies\b",
+        r"\blimited attention\b",
+        r"\bno comprehensive (survey|assessment|review)\b",
+        r"\black of (research|studies|evidence|investigation)\b",
+        r"\blimited research\b",
+        r"\bfew studies\b",
+        r"\bunderexplored\b",
+        r"\bremains unexplored\b",
+        r"\bhas not been investigated\b",
+        r"\bhas not been sufficiently studied\b",
+        r"\bremains unclear\b",
+        r"\bopen research question\b",
+        r"\bno consensus\b",
+        r"\bhas received relatively limited attention\b",
+        r"\bhas received little attention\b",
+        r"\bthere is a gap in\b",
+        r"\bresearch gap\b",
+        r"\bunaddressed research gap\b",
+        r"\babsence of research\b",
+        r"\babsence of studies\b",
     ]
 
-    if any(keyword in text for keyword in limitation_keywords):
+    if matches(research_gap_patterns):
+        return "research_gap"
+
+    # 3. Supporting approaches
+    # Check before limitations because solutions may mention
+    # the problems they are designed to address.
+    supporting_patterns = [
+        r"\bdata augmentation\b",
+        r"\bfeature extraction\b",
+        r"\bfeature selection\b",
+        r"\bhyperparameter tuning\b",
+        r"\bregularization\b",
+        r"\boptimization technique\b",
+        r"\boptimization method\b",
+        r"\bpreprocessing technique\b",
+        r"\bpre-processing technique\b",
+        r"\bnoise reduction\b",
+        r"\bcompression technique\b",
+        r"\bmodel compression\b",
+        r"\btransfer learning\b",
+        r"\bensemble learning\b",
+        r"\battention mechanism\b",
+        r"\btensor-train deep compression\b",
+        r"\bttdc\b",
+        r"\bmitigating overfitting\b",
+        r"\breducing overfitting\b",
+        r"\bimproving processing speed\b",
+        r"\befficient feature learning\b",
+    ]
+
+    if matches(supporting_patterns):
+        return "supporting_approach"
+
+    # 4. Specific limitations and technical challenges
+    limitation_patterns = [
+        r"\blimitation(s)? of\b",
+        r"\blimited by\b",
+        r"\binsufficient availability\b",
+        r"\binsufficient number of\b",
+        r"\black of (data|resources|samples|information)\b",
+        r"\bscarcity of\b",
+        r"\bdata scarcity\b",
+        r"\boverfitting\b",
+        r"\bbias\b",
+        r"\bdata privacy\b",
+        r"\bprivacy and security\b",
+        r"\bsecurity concern(s)?\b",
+        r"\bhigh computational cost\b",
+        r"\bcomputationally expensive\b",
+        r"\btime-consuming\b",
+        r"\bexpensive to\b",
+        r"\bpoor generalization\b",
+        r"\blow generalization\b",
+        r"\bannotation error(s)?\b",
+        r"\blabelling error(s)?\b",
+        r"\blabeling error(s)?\b",
+        r"\bdata inconsistency\b",
+        r"\bdata silos\b",
+        r"\binsufficient data\b",
+        r"\bsmall dataset\b",
+        r"\bsmall sample size\b",
+        r"\bnot suitable for\b",
+        r"\bfails to\b",
+        r"\bdoes not address\b",
+        r"\bdoes not consider\b",
+        r"\bsystem disruptions\b",
+        r"\bhuman errors\b",
+        r"\bhardware failures\b",
+        r"\bdata quality\b.*\b(adversely|negatively|affect|impact|degrad)\b",
+        r"\b(adversely|negatively) affect\b",
+        r"\bdegrad(e|es|ed|ing)\b.*\bperformance\b",
+        r"\breduced model accuracy\b",
+        r"\bremains a challenge\b",
+        r"\bsubstantial challenge\b",
+        r"\bsignificant challenge\b",
+        r"\bdifficult to\b",
+        r"\bchallenging due to\b",
+    ]
+
+    if matches(limitation_patterns):
         return "limitation"
 
-    # Workplace safety applications
-    application_keywords = [
-        "hazardous zone",
-        "safety helmet",
-        "non-hardhat",
-        "safety monitoring",
-        "workplace surveillance"
+    # 5. Research methodology and study design
+    methodology_patterns = [
+        r"\bmethodology\b",
+        r"\bmethodological approach\b",
+        r"\bwe conducted\b",
+        r"\bthis study conducted\b",
+        r"\bthe study conducted\b",
+        r"\bwe performed\b",
+        r"\bwe investigated\b",
+        r"\bwe evaluated\b",
+        r"\bwe analyzed\b",
+        r"\bwe analysed\b",
+        r"\bwe collected\b",
+        r"\bwe employed\b",
+        r"\bwe used\b",
+        r"\bthe study uses\b",
+        r"\bthe study used\b",
+        r"\bthe study employs\b",
+        r"\bthe study employed\b",
+        r"\bdata were collected\b",
+        r"\bdata was collected\b",
+        r"\bexperimental design\b",
+        r"\bexperimental study\b",
+        r"\bcase study\b",
+        r"\bsystematic review\b",
+        r"\bliterature review\b",
+        r"\bmeta-analysis\b",
+        r"\bmeta analysis\b",
+        r"\bsurvey study\b",
+        r"\bquestionnaire\b",
+        r"\binterview(s)?\b",
+        r"\bqualitative research\b",
+        r"\bquantitative research\b",
+        r"\bmixed-methods\b",
+        r"\bmixed methods\b",
+        r"\bcross-validation\b",
+        r"\bk-fold validation\b",
+        r"\brandomized controlled trial\b",
+        r"\bcontrolled experiment\b",
+        r"\bsimulation-based study\b",
+        r"\bparticipants were\b",
+        r"\bsample consisted of\b",
+        r"\bdataset was used\b",
+        r"\b(the paper|this paper|the study|this study) conducts a (comprehensive )?(survey|review)\b",
+        r"\b(the paper|this paper|the study|this study) presents a (comprehensive )?(survey|review)\b",
+        r"\bcomprehensive survey\b",
+        r"\bnarrative review\b",
+        r"\bscoping review\b",
+        r"\bsurvey of previous studies\b",
+        r"\breview of previous studies\b",
+        r"\bthe review commences\b",
     ]
 
-    if any(keyword in text for keyword in application_keywords):
+    if matches(methodology_patterns):
+        return "methodology"
+
+    # 6. Technical approaches, models, algorithms and architectures
+    technical_patterns = [
+        r"\bneural network(s)?\b",
+        r"\bconvolutional neural network(s)?\b",
+        r"\bcnn(s)?\b",
+        r"\brecurrent neural network(s)?\b",
+        r"\brnn(s)?\b",
+        r"\blstm\b",
+        r"\bgru\b",
+        r"\btransformer(s)?\b",
+        r"\bbert\b",
+        r"\bgpt\b",
+        r"\bautoencoder(s)?\b",
+        r"\bgan(s)?\b",
+        r"\bgraph neural network(s)?\b",
+        r"\bgnn(s)?\b",
+        r"\brandom forest\b",
+        r"\bsupport vector machine(s)?\b",
+        r"\bsvm\b",
+        r"\bdecision tree(s)?\b",
+        r"\bk-means\b",
+        r"\bclustering algorithm\b",
+        r"\breinforcement learning\b",
+        r"\byolo\b",
+        r"\bfast[- ]rcnn\b",
+        r"\bobject detection\b",
+        r"\bclassification algorithm\b",
+        r"\bregression model\b",
+        r"\bpredictive model\b",
+        r"\bproposed algorithm\b",
+        r"\bproposed model\b",
+        r"\bproposed framework\b",
+        r"\bmodel architecture\b",
+        r"\bobject recognition\b",
+        r"\baction recognition\b",
+        r"\bobject re-identification\b",
+        r"\bobject reidentification\b",
+        r"\bfeature learning\b",
+        r"\bdeep learning-based\b",
+        r"\bdeep neural network(s)?\b",
+    ]
+
+    if matches(technical_patterns):
+        return "technical_approach"
+
+    # 7. Applications and practical use cases
+    application_patterns = [
+        r"\bapplied to\b",
+        r"\bapplication of\b",
+        r"\bused for\b",
+        r"\bused in\b",
+        r"\bdesigned for\b",
+        r"\bdeveloped for\b",
+        r"\bdeployed in\b",
+        r"\bimplemented in\b",
+        r"\breal-world application\b",
+        r"\bclinical diagnosis\b",
+        r"\bdisease detection\b",
+        r"\bmedical diagnosis\b",
+        r"\bimage classification\b",
+        r"\bsentiment analysis\b",
+        r"\bnatural language processing\b",
+        r"\bobject tracking\b",
+        r"\bworkplace safety\b",
+        r"\bsafety monitoring\b",
+        r"\bworkplace surveillance\b",
+        r"\bhazardous zone\b",
+        r"\bsafety helmet\b",
+        r"\bnon-hardhat\b",
+        r"\bcybersecurity\b",
+        r"\bfraud detection\b",
+        r"\bcrop monitoring\b",
+        r"\btraffic prediction\b",
+    ]
+
+    if matches(application_patterns):
         return "application"
 
     return None
+
 
 def extract_candidate_sentences(source_text: str):
 
@@ -533,7 +769,6 @@ def extract_candidate_sentences(source_text: str):
             continue
 
         # Reject fragments that begin in the middle of a sentence.
-        # Allow opening brackets and quotation marks.
         if not re.match(r'^[\s"\(\[]*[A-Z]', sentence):
             continue
 
@@ -545,8 +780,7 @@ def extract_candidate_sentences(source_text: str):
         excluded_phrases = [
             "application of automated intelligent",
             "acknowledgment",
-            "however, we have discussed the employment of deep learning",
-            "however, it is noteworthy that safety management"
+            "however, we have discussed the employment of deep learning"
         ]
 
         sentence_lower = sentence.lower()
@@ -817,8 +1051,9 @@ def analyze_research(
         validation_start
     )
 
-    # Step 8: Generate topic-independent academic summaries.
-    # Uses verified facts directly, avoiding a second Ollama request.
+
+    # Step 8: Generate focused academic summaries.
+    # Uses verified facts directly without another Ollama request.
 
     print("\nGenerating Academic Synthesis...")
 
@@ -833,7 +1068,6 @@ def analyze_research(
         for fact in extracted_facts
         if isinstance(fact, dict) and "fact_id" in fact
     }
-
 
     def get_fact_sentence(fact_id):
         """Return a verified claim with its source citation."""
@@ -851,27 +1085,31 @@ def analyze_research(
 
         return f"{claim} [SOURCE {source_number}]"
 
-
     def get_facts_by_category(categories):
-        """Retrieve verified facts belonging to selected categories."""
+        """Retrieve facts belonging to selected categories."""
 
         if isinstance(categories, str):
             categories = [categories]
 
+        normalized_categories = {
+            category.upper() for category in categories
+        }
+
         return [
             fact
             for fact in extracted_facts
-            if fact.get("category", "").upper() in categories
+            if fact.get("category", "").upper()
+            in normalized_categories
         ]
 
-
     def build_fact_paragraph(facts):
-        """Build a paragraph from verified claims without duplication."""
+        """Build a paragraph without duplicate facts."""
 
         sentences = []
         used_ids = set()
 
         for fact in facts:
+
             fact_id = fact.get("fact_id")
 
             if not fact_id or fact_id in used_ids:
@@ -885,145 +1123,218 @@ def analyze_research(
 
         return " ".join(sentences)
 
-
     # --------------------------------------------------
-    # 2. Retrieve facts by their general categories
-    # --------------------------------------------------
-
-    methodology_facts = get_facts_by_category("METHODOLOGY")
-
-    technical_facts = get_facts_by_category("TECHNICAL_APPROACH")
-
-    application_facts = get_facts_by_category("APPLICATION")
-
-    result_facts = get_facts_by_category("REPORTED_RESULT")
-
-    supporting_facts = get_facts_by_category("SUPPORTING_APPROACH")
-
-    limitation_facts = get_facts_by_category("LIMITATION")
-
-    gap_facts = get_facts_by_category("RESEARCH_GAP")
-
-    finding_facts = get_facts_by_category("MAIN_FINDING")
-
-
-    # --------------------------------------------------
-    # 3. Generate relevance to the research question
+    # 2. Retrieve facts by category
     # --------------------------------------------------
 
-    relevance_sections = []
-
-    relevance_sections.append(
-        f"The retrieved evidence addresses the research question: "
-        f"'{research_question}'"
+    technical_facts = get_facts_by_category(
+        "TECHNICAL_APPROACH"
     )
 
-    primary_facts = (
-        methodology_facts
-        + technical_facts
-        + application_facts
-        + finding_facts
+    result_facts = get_facts_by_category(
+        "REPORTED_RESULT"
     )
 
-    primary_paragraph = build_fact_paragraph(primary_facts)
-
-    if primary_paragraph:
-        relevance_sections.append(
-            "The evidence describes the following research methods, "
-            "technical approaches and applications: "
-            + primary_paragraph
-        )
-
-    if result_facts:
-        relevance_sections.append(
-            "The reported outcomes provide further evidence about "
-            "the performance or findings of the investigated approaches: "
-            + build_fact_paragraph(result_facts)
-        )
-
-    if limitation_facts:
-        relevance_sections.append(
-            "The evidence also identifies limitations that affect "
-            "the investigated approaches: "
-            + build_fact_paragraph(limitation_facts)
-        )
-
-    if supporting_facts:
-        relevance_sections.append(
-            "Additional supporting approaches are discussed in the evidence: "
-            + build_fact_paragraph(supporting_facts)
-        )
-
-    if gap_facts:
-        relevance_sections.append(
-            "The identified research gaps indicate areas where "
-            "further investigation may be required: "
-            + build_fact_paragraph(gap_facts)
-        )
-
-    deterministic_relevance = "\n\n".join(relevance_sections)
-
-
-    # --------------------------------------------------
-    # 4. Generate the overall academic summary
-    # --------------------------------------------------
-
-    summary_paragraphs = []
-
-    # Paragraph 1: Research methods, approaches and applications.
-
-    approach_facts = (
-        methodology_facts
-        + technical_facts
-        + application_facts
-        + finding_facts
+    supporting_facts = get_facts_by_category(
+        "SUPPORTING_APPROACH"
     )
 
-    approach_paragraph = build_fact_paragraph(approach_facts)
+    limitation_facts = get_facts_by_category(
+        "LIMITATION"
+    )
+
+    gap_facts = get_facts_by_category(
+        "RESEARCH_GAP"
+    )
+
+    # --------------------------------------------------
+    # 3. Select concrete findings for the synthesis
+    # --------------------------------------------------
+
+    # Use the main_findings selected by the normalization step.
+    # This prevents general background facts from dominating
+    # the academic synthesis.
+
+    main_finding_ids = set(
+        analysis.get("main_findings", [])
+    )
+
+    selected_approach_facts = [
+        fact
+        for fact in extracted_facts
+        if fact.get("fact_id") in main_finding_ids
+        and fact.get("category", "").upper()
+        != "REPORTED_RESULT"
+    ]
+
+    # Fallback for cases where main_findings is empty.
+    if not selected_approach_facts:
+
+        relevant_keywords = [
+            "object detection",
+            "object recognition",
+            "object re-identification",
+            "action recognition",
+            "helmet detection",
+            "yolo",
+            "fast-rcnn",
+            "faster-rcnn",
+            "hazardous zone",
+            "perilous area",
+            "non-hardhat"
+        ]
+
+        selected_approach_facts = [
+            fact
+            for fact in technical_facts
+            if any(
+                keyword in fact.get("claim", "").lower()
+                for keyword in relevant_keywords
+            )
+        ]
+
+    # --------------------------------------------------
+    # 4. Remove recommendations from limitation summaries
+    # --------------------------------------------------
+
+    # Recommendations are not necessarily research limitations.
+    # Keep them in the original extracted facts, but exclude
+    # them from the academic limitation summary.
+
+    recommendation_phrases = [
+        "organizations must",
+        "organizations should",
+        "must actively strive",
+        "should actively strive"
+    ]
+
+    synthesis_limitations = [
+        fact
+        for fact in limitation_facts
+        if not any(
+            phrase in fact.get("claim", "").lower()
+            for phrase in recommendation_phrases
+        )
+    ]
+
+    # --------------------------------------------------
+    # 5. Generate relevance to the research question
+    # --------------------------------------------------
+
+    relevance_sections = [
+        (
+            f"The retrieved evidence addresses the research question: "
+            f"'{research_question}'"
+        )
+    ]
+
+    approach_paragraph = build_fact_paragraph(
+        selected_approach_facts
+    )
 
     if approach_paragraph:
-        summary_paragraphs.append(
-            "Research Approaches and Applications\n"
+        relevance_sections.append(
+            "The reviewed literature identifies the following "
+            "techniques and workplace safety applications: "
             + approach_paragraph
         )
 
-    # Paragraph 2: Reported results.
+    result_paragraph = build_fact_paragraph(result_facts)
 
-    if result_facts:
-        summary_paragraphs.append(
-            "Reported Results\n"
-            + build_fact_paragraph(result_facts)
+    if result_paragraph:
+        relevance_sections.append(
+            "Reported results from the reviewed studies: "
+            + result_paragraph
         )
 
-    # Paragraph 3: Supporting approaches.
+    supporting_paragraph = build_fact_paragraph(
+        supporting_facts
+    )
 
-    if supporting_facts:
-        summary_paragraphs.append(
-            "Supporting Approaches\n"
-            + build_fact_paragraph(supporting_facts)
+    if supporting_paragraph:
+        relevance_sections.append(
+            "Supporting techniques proposed to address "
+            "identified technical challenges: "
+            + supporting_paragraph
         )
 
-    # Paragraph 4: Limitations.
+    limitation_paragraph = build_fact_paragraph(
+        synthesis_limitations
+    )
 
-    if limitation_facts:
-        summary_paragraphs.append(
-            "Limitations\n"
-            + build_fact_paragraph(limitation_facts)
+    if limitation_paragraph:
+        relevance_sections.append(
+            "Identified technical and operational limitations: "
+            + limitation_paragraph
         )
 
-    # Paragraph 5: Research gaps.
+    gap_paragraph = build_fact_paragraph(gap_facts)
 
-    if gap_facts:
-        summary_paragraphs.append(
-            "Research Gaps\n"
-            + build_fact_paragraph(gap_facts)
+    if gap_paragraph:
+        relevance_sections.append(
+            "Research gaps identified in the literature: "
+            + gap_paragraph
         )
 
-    deterministic_summary = "\n\n".join(summary_paragraphs)
-
+    deterministic_relevance = "\n\n".join(
+        relevance_sections
+    )
 
     # --------------------------------------------------
-    # 5. Generate evidence quality notes
+    # 6. Generate the overall academic summary
+    # --------------------------------------------------
+
+    summary_sections = []
+
+    # Techniques and applications.
+
+    if approach_paragraph:
+        summary_sections.append(
+            "Techniques and Applications\n"
+            + approach_paragraph
+        )
+
+    # Reported results.
+
+    if result_paragraph:
+        summary_sections.append(
+            "Reported Results\n"
+            "The following results are reported in the "
+            "reviewed literature. They should not be interpreted "
+            "as experiments conducted by the review authors.\n"
+            + result_paragraph
+        )
+
+    # Supporting approaches.
+
+    if supporting_paragraph:
+        summary_sections.append(
+            "Supporting Approaches\n"
+            + supporting_paragraph
+        )
+
+    # Limitations.
+
+    if limitation_paragraph:
+        summary_sections.append(
+            "Limitations\n"
+            + limitation_paragraph
+        )
+
+    # Research gaps.
+
+    if gap_paragraph:
+        summary_sections.append(
+            "Research Gaps\n"
+            + gap_paragraph
+        )
+
+    deterministic_summary = "\n\n".join(
+        summary_sections
+    )
+
+    # --------------------------------------------------
+    # 7. Generate evidence quality notes
     # --------------------------------------------------
 
     evidence_quality_notes = []
@@ -1035,49 +1346,59 @@ def analyze_research(
     }
 
     if len(distinct_papers) == 1:
+
         evidence_quality_notes.append(
-            "The retrieved evidence comes from a single research paper. "
-            "Although multiple passages were retrieved, they do not "
-            "represent independent research publications."
+            "The retrieved evidence comes from a single "
+            "research paper. Multiple passages from the same "
+            "paper do not represent independent publications."
         )
 
     elif len(distinct_papers) > 1:
+
         evidence_quality_notes.append(
-            f"The retrieved evidence includes {len(distinct_papers)} "
-            "distinct research papers."
+            f"The retrieved evidence includes "
+            f"{len(distinct_papers)} distinct research papers."
         )
 
-    if not methodology_facts:
+    if not selected_approach_facts:
+
         evidence_quality_notes.append(
-            "The retrieved facts do not contain explicitly classified "
-            "methodological descriptions."
+            "No sufficiently specific technical approaches "
+            "were identified in the selected evidence."
         )
 
     if not result_facts:
+
         evidence_quality_notes.append(
-            "No explicitly classified reported results were identified "
-            "in the extracted evidence."
+            "No explicitly classified reported results "
+            "were identified."
         )
 
-    if not limitation_facts:
+    if not synthesis_limitations:
+
         evidence_quality_notes.append(
-            "No explicitly classified research limitations were identified."
+            "No clearly identified technical or operational "
+            "limitations were available for the synthesis."
         )
 
     if not gap_facts:
+
         evidence_quality_notes.append(
-            "No explicitly classified research gaps were identified."
+            "No explicitly classified research gaps "
+            "were identified."
         )
 
     if not evidence_quality_notes:
+
         evidence_quality_notes.append(
-            "Evidence quality should be assessed using the source coverage, "
-            "methodological detail and reported findings of the retrieved papers."
+            "The retrieved evidence contains technical "
+            "approaches, reported findings and limitations. "
+            "Its coverage should be evaluated against the "
+            "number and diversity of retrieved publications."
         )
 
-
     # --------------------------------------------------
-    # 6. Save the generated synthesis
+    # 8. Save the generated synthesis
     # --------------------------------------------------
 
     analysis["relevance_to_question"] = deterministic_relevance
@@ -1085,7 +1406,6 @@ def analyze_research(
     analysis["overall_summary"] = deterministic_summary
 
     analysis["evidence_quality_notes"] = evidence_quality_notes
-
 
     print("\nACADEMIC SYNTHESIS GENERATED")
     print("-" * 60)
