@@ -19,7 +19,7 @@ class EmbeddingGenerator:
     def generate_embeddings(
         self,
         texts: List[str],
-        batch_size: int = 8
+        batch_size: int = 32
     ) -> List[List[float]]:
 
         if not texts:

@@ -108,6 +108,10 @@ def discover_research_papers(
             "completed" if final_papers
             else "failed"
         ),
+        "research_domain": plan.get(
+            "research_domain",
+            "Not specified"
+        ),
         "search_queries_used": len(search_history),
         "successful_searches": len(search_history),
         "failed_searches": len(errors),

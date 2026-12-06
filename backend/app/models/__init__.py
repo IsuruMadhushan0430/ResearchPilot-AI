@@ -10,6 +10,6 @@ __all__ = [
     "ResearchProject",
     "Paper",
     "ProjectPaper",
-    "AgentExecution"
+    "AgentExecution",
     "VerificationResult"
 ]

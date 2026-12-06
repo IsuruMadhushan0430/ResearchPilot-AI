@@ -72,9 +72,9 @@ def index_paper_chunks(
                 "doi": doi,
                 "chunk_id": chunk["chunk_id"],
                 "page_number": chunk["page_number"],
-                "chunk_text": chunk["text"],
                 "word_count": chunk["word_count"],
-                "source_filename": chunk.get("source_filename")
+                "source_filename": chunk.get("source_filename"),
+                "chunk_text": chunk["text"]
             }
 
             points.append(

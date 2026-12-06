@@ -268,8 +268,9 @@ def normalize_analysis_categories(
     """
     Rebuild category arrays using verified Python evidence.
 
-    Main findings include only concrete techniques, specific
-    workplace safety applications, and reported results.
+    Main findings are selected from research methods, analytical
+    approaches and reported results without assuming a particular
+    research domain or application area.
     """
 
     fact_lookup = {
@@ -288,63 +289,21 @@ def normalize_analysis_categories(
         "research_gaps": "research_gap"
     }
 
-    # Specific technical methods worth highlighting as findings.
-    specific_techniques = [
-        "yolo",
-        "fast-rcnn",
-        "faster-rcnn",
-        "object detection",
-        "helmet detection",
-        "hazardous zone",
-        "non-hardhat",
-        "object recognition",
-        "object re-identification",
-        "action recognition"
+    # Select domain-independent findings. The evidence categories
+    # determine relevance; no fixed list of domain-specific keywords
+    # is required.
+    main_finding_ids = [
+        fact["fact_id"]
+        for fact in facts
+        if isinstance(fact, dict)
+        and isinstance(fact.get("fact_id"), str)
+        and fact.get("category") in {
+            "methodology",
+            "technical_approach",
+            "supporting_approach",
+            "reported_result"
+        }
     ]
-
-    main_finding_ids = []
-
-    for fact in facts:
-
-        if not isinstance(fact, dict):
-            continue
-
-        fact_id = fact.get("fact_id")
-        category = fact.get("category")
-        claim = fact.get("claim", "").lower()
-
-        if not isinstance(fact_id, str):
-            continue
-
-        # Reported experimental results are always relevant.
-        if category == "reported_result":
-            main_finding_ids.append(fact_id)
-            continue
-
-        # Technical approaches must describe a specific technique
-        # or an actual implementation, not a general definition.
-        if category == "technical_approach":
-
-            has_specific_technique = any(
-                technique in claim
-                for technique in specific_techniques
-            )
-
-            describes_actual_method = any(
-                phrase in claim
-                for phrase in [
-                    "introduced a method",
-                    "utilized the",
-                    "employed the",
-                    "used the",
-                    "trained images",
-                    "detect safety helmets",
-                    "identifying instances"
-                ]
-            )
-
-            if has_specific_technique or describes_actual_method:
-                main_finding_ids.append(fact_id)
 
     analysis["main_findings"] = list(
         dict.fromkeys(main_finding_ids)
@@ -402,69 +361,62 @@ def format_analysis_citations(
 
 
 
-
 def classify_evidence_sentence(sentence: str):
-    import re
+    """Classify explicit research evidence while rejecting weak keyword matches."""
 
     text = re.sub(r"\s+", " ", sentence.lower()).strip()
+        # Exclude general descriptions of a review paper's scope.
+    # These do not identify a specific technical approach.
+    if re.search(
+        r"^\s*the paper conducts a comprehensive survey\b",
+        text
+    ):
+        return None
 
     def matches(patterns):
         return any(re.search(pattern, text) for pattern in patterns)
 
-    # 0. Exclude recommendation-only statements.
-    # These should not be classified as research limitations.
+    # Reject recommendations and acknowledgement statements.
     recommendation_patterns = [
-        r"^\s*organizations must\b",
-        r"^\s*organizations should\b",
-        r"^\s*researchers should\b",
-        r"^\s*researchers must\b",
+        r"^\s*(organizations|researchers|industries|companies)\s+(should|must)\b",
         r"^\s*we recommend\b",
         r"^\s*it is recommended\b",
         r"^\s*it is suggested\b",
-        r"^\s*one should\b",
-        r"^\s*this can be achieved by\b",
-        r"^\s*this should be achieved by\b",
-        r"^\s*to overcome this challenge\b",
-        r"^\s*to address this challenge\b",
-        r"^\s*to mitigate this issue\b",
+        r"^\s*future researchers should\b",
+        r"^\s*to overcome\b",
+        r"^\s*to address\b",
+        r"^\s*to mitigate\b",
+        r"^\s*in addition, we would like to thank\b",
+        r"^\s*we would like to thank\b",
     ]
 
     if matches(recommendation_patterns):
         return None
 
-    # 1. Reported results
-    result_patterns = [
-        r"\baverage precision\b",
-        r"\baverage recall\b",
-        r"\bprecision rate\b",
-        r"\brecall rate\b",
-        r"\baccuracy rate\b",
-        r"\bf1[- ]score\b",
-        r"\broc[- ]auc\b",
-        r"\bauc\b",
-        r"\brmse\b",
-        r"\bmae\b",
-        r"\bexperimental results\b",
-        r"\bresults demonstrate\b",
-        r"\bresults indicate\b",
-        r"\bresults show\b",
-        r"\bperformance evaluation\b",
-        r"\boutperformed\b",
-        r"\bstatistically significant improvement\b",
-        r"\bachieved an accuracy\b",
-        r"\bachieved a precision\b",
-        r"\bachieved a recall\b",
+    # A positive statement about overcoming a limitation is not itself
+    # evidence of a limitation.
+    positive_limitation_patterns = [
+        r"\b(?:help|helps|helped|can|could|may)\s+overcome\s+"
+        r"(?:the\s+)?limitations?\b",
+        r"\bovercoming\s+(?:the\s+)?limitations?\b",
+        r"\baddress(?:es|ed|ing)?\s+(?:the\s+)?limitations?\b",
+        r"\bmitigat(?:e|es|ed|ing)\s+(?:the\s+)?limitations?\b",
+        r"\breduc(?:e|es|ed|ing)\s+(?:the\s+)?limitations?\b",
+        # Positive detection performance is not a limitation.
+        r"\b(?:minimal|few|no|low)\s+false positives?\b",
+        r"\b(?:minimal|few|no|low)\s+false negatives?\b",
+        r"\b(?:reduced|reduces|reducing)\s+false positives?\b",
+        r"\b(?:reduced|reduces|reducing)\s+false negatives?\b",
+        # A technique that mitigates overfitting describes a benefit.
+        r"\bmitigat(?:e|es|ed|ing)\s+overfitting"
+        r"(?:\s+concerns?)?\b",
     ]
 
-    if matches(result_patterns):
-        return "reported_result"
+    if matches(positive_limitation_patterns):
+        return None
 
-    # 2. Explicit research gaps
-    # Generic recommendations for future work are excluded.
+    # 1. Explicit research gaps.
     research_gap_patterns = [
-        r"\blimited number of studies\b",
-        r"\blimited attention\b",
-        r"\bno comprehensive (survey|assessment|review)\b",
         r"\black of (research|studies|evidence|investigation)\b",
         r"\blimited research\b",
         r"\bfew studies\b",
@@ -473,321 +425,714 @@ def classify_evidence_sentence(sentence: str):
         r"\bhas not been investigated\b",
         r"\bhas not been sufficiently studied\b",
         r"\bremains unclear\b",
-        r"\bopen research question\b",
         r"\bno consensus\b",
-        r"\bhas received relatively limited attention\b",
-        r"\bhas received little attention\b",
-        r"\bthere is a gap in\b",
+        r"\blimited number of studies\b",
+        r"\babsence of (research|studies)\b",
         r"\bresearch gap\b",
-        r"\bunaddressed research gap\b",
-        r"\babsence of research\b",
-        r"\babsence of studies\b",
+        r"\bhas received little attention\b",
+        r"\bhas received relatively limited attention\b",
+        r"\bhas received limited attention\b",
+        r"\brelatively few studies\b",
     ]
 
     if matches(research_gap_patterns):
         return "research_gap"
 
-    # 3. Supporting approaches
-    # Check before limitations because solutions may mention
-    # the problems they are designed to address.
+    # 2. Reported results.
+    # These patterns include quantitative results and explicit comparisons.
+    result_patterns = [
+        r"\baccuracy of\s*\d+(?:\.\d+)?\s*%?",
+        r"\bprecision of\s*\d+(?:\.\d+)?\s*%?",
+        r"\brecall of\s*\d+(?:\.\d+)?\s*%?",
+        r"\bf1[- ]score\b",
+        r"\bmean average precision\b",
+        r"\baverage precision\b",
+        r"\baverage recall\b",
+        r"\broc[- ]auc\b",
+        r"\brmse\b",
+        r"\bmae\b",
+        r"\b\d+(?:\.\d+)?\s*fps\b",
+        r"\bexperimental results\b",
+        r"\bperformance evaluation\b",
+        r"\bresults demonstrate\b",
+        r"\bresults indicate\b",
+        r"\bresults show\b",
+        r"\bachieved an accuracy\b",
+        r"\bachieved a precision\b",
+        r"\bachieved a recall\b",
+        r"\bachieved (?:the )?(?:highest|lowest|best|better)\b",
+        r"\boutperformed\b",
+        r"\bperformed better than\b",
+        r"\bbetter performance than\b",
+        r"\b(?:higher|lower|improved) (?:accuracy|precision|recall|"
+        r"performance|f1|map)\b",
+        r"\b(?:best|highest|lowest) (?:accuracy|precision|recall|"
+        r"performance|f1|map)\b",
+        r"\bmodel achieved\b",
+        r"\bmodels achieved\b",
+        r"\bmodel obtained\b",
+        r"\bmodels obtained\b",
+        r"\b(?:better|worse|higher|lower) results than\b",
+        r"\b(?:gave|showed|produced) better results\b",
+        r"\bfindings? (?:indicate|indicates|indicated|show|shows|showed|reveal|reveals|revealed|suggest|suggests|suggested)\b",
+        r"\bresults? (?:suggest|suggests|suggested|reveal|reveals|revealed)\b",
+        r"\bthe analysis (?:revealed|showed|indicated|identified)\b",
+        r"\bthe study found that\b",
+        r"\bparticipants reported that\b",
+        r"\bthere was a statistically significant\b",
+        r"\bthere were statistically significant\b",
+        r"\bno significant (?:difference|association|effect|relationship)\b",
+        r"\ba significant (?:difference|association|effect|relationship)\b",
+        r"\bevidence suggests that\b",
+    ]
+
+    # Reject vague statements that mention results without reporting
+    # an actual finding.
+    vague_result_patterns = [
+        r"^these results show us how important\b",
+        r"^these results highlight the importance of\b",
+
+        # General descriptions of deep learning capabilities
+        # are not experimental results from the current study.
+        r"^unlike traditional (?:cv|computer vision) techniques\b",
+        r"\bdl makes it possible for .* to achieve higher accuracy\b",
+    ]
+
+    if matches(vague_result_patterns):
+        return None
+
+    if matches(result_patterns):
+        return "reported_result"
+
+    # 3. Explicit limitations and technical challenges.
+    # Avoid treating every occurrence of the word "limitation" as negative.
+    limitation_patterns = [
+        r"\blimited by\b",
+        r"\black of (?:data|resources|samples|information|training data)\b",
+        r"\binsufficient (?:data|samples|resources|training data)\b",
+        r"\bdata scarcity\b",
+        r"\bsmall (?:dataset|sample size)\b",
+        r"\boverfitting\b",
+        r"\bpoor generalization\b",
+        r"\bcomputationally expensive\b",
+        r"\bhigh computational cost\b",
+        r"\btime-consuming\b",
+        r"\bdata privacy\b",
+        r"\bprivacy and security\b",
+        r"\bsecurity concerns?\b",
+        r"\bannotation errors?\b",
+        r"\blabel(?:l)?ing errors?\b",
+        r"\bdata inconsistency\b",
+        r"\bnot suitable for\b",
+        r"\bfails to\b",
+        r"\bdoes not address\b",
+        r"\bdoes not consider\b",
+        r"\bremains a challenge\b",
+        r"\bsignificant challenge\b",
+        r"\bsubstantial challenge\b",
+        r"\bpoor performance\b",
+        r"\breduced (?:model )?accuracy\b",
+        r"\bnegatively affects?\b",
+        r"\badversely affects?\b",
+        r"\bfalse positives?\b",
+        r"\bfalse negatives?\b",
+        r"\baccuracy decreases?\b",
+        r"\bperformance decreases?\b",
+        r"\bperformance is reduced\b",
+        r"\bsmall sample size\b",
+        r"\bsampling bias\b",
+        r"\bselection bias\b",
+        r"\bresponse bias\b",
+        r"\bmeasurement error\b",
+        r"\bmissing data\b",
+        r"\bconfounding factor\b",
+        r"\black of external validity\b",
+        r"\blimited generalizability\b",
+        r"\bpoor generalisability\b",
+        r"\blimited follow[- ]up\b",
+        r"\black of replication\b",
+        r"\bnot representative\b",
+        r"\bwas limited to\b",
+        r"\bonly one .* (?:scenario|dataset|case|environment)\b",
+        r"\bfurther increased the (?:precision|accuracy|recall)\b",
+    ]
+
+    # Exclude statements describing why automation is useful.
+    # These are motivations, not limitations of the proposed study.
+    limitation_context_exclusions = [
+        r"\bmanual video surveillance requires\b.*"
+        r"\b(?:tedious|time-consuming)\b",
+
+        r"\btime-consuming to track\b.*"
+        r"\bwe used\b.*\bto speed\b",
+    ]
+
+    if matches(limitation_context_exclusions):
+        return None
+
+    # Exclude statements describing why automation is useful.
+    # These are motivations, not limitations of the proposed study.
+    limitation_context_exclusions = [
+        r"\bmanual video surveillance requires\b.*\b(?:tedious|time-consuming)\b",
+        r"\btime-consuming to track\b.*\bwe used\b.*\bto speed\b",
+    ]
+
+    if matches(limitation_context_exclusions):
+        return None
+
+    if matches(limitation_patterns):
+        return "limitation"
+
+    # 4. Technical approaches.
+    # A model or technique must be connected to an actual research action.
+    technical_patterns = [
+        r"\bconvolutional neural networks?\b",
+        r"\bneural networks?\b",
+        r"\brecurrent neural networks?\b",
+        r"\bcnn\b",
+        r"\brnn\b",
+        r"\blstm\b",
+        r"\bgru\b",
+        r"\btransformers?\b",
+        r"\bautoencoders?\b",
+        r"\brandom forest\b",
+        r"\bsupport vector machines?\b",
+        r"\bdecision trees?\b",
+        r"\breinforcement learning\b",
+        r"\byolo(?:v\d+)?\b",
+        r"\bfaster[- ]rcnn\b",
+        r"\bfast[- ]rcnn\b",
+        r"\bobject detection\b",
+        r"\bobject recognition\b",
+        r"\bobject tracking\b",
+        r"\baction recognition\b",
+        r"\bdeep learning\b",
+        r"\btransfer learning\b",
+        r"\bfeature extraction\b",
+        r"\bfeature selection\b",
+        r"\bdata augmentation\b",
+        r"\battention mechanism\b",
+        r"\bproposed (?:algorithm|model|framework|architecture)\b",
+        r"\bcomputer vision\b",
+        r"\bpose estimation\b",
+        r"\bsemantic segmentation\b",
+        r"\bregression analysis\b",
+        r"\blogistic regression\b",
+        r"\blinear regression\b",
+        r"\btime[- ]series analysis\b",
+        r"\bthematic analysis\b",
+        r"\bcontent analysis\b",
+        r"\bsentiment analysis\b",
+        r"\bmeta[- ]analysis\b",
+        r"\bsystematic review\b",
+        r"\bstructural equation model(?:ing|ling)?\b",
+        r"\bprincipal component analysis\b",
+        r"\bcluster analysis\b",
+        r"\bstatistical model(?:ling|ing)?\b",
+        r"\beconometric model(?:ling|ing)?\b",
+        r"\bmathematical model(?:ling|ing)?\b",
+        r"\boptimization model\b",
+        r"\bfinite element analysis\b",
+        r"\bgeospatial analysis\b",
+        r"\bnetwork analysis\b",
+        r"\bdiscourse analysis\b",
+        r"\bgrounded theory\b",
+        r"\bethnograph(?:y|ic)\b",
+        r"\bphenomenological analysis\b",
+        r"\bcase study approach\b",
+        r"\bconceptual framework\b",
+        r"\btheoretical framework\b",
+    ]
+
+    technical_action_patterns = [
+        r"\b(?:we|the study|this study|the system|the model|"
+        r"the proposed system|the proposed framework|"
+        r"the proposed method|they|researchers)\s+"
+        r"(?:used|uses|utilized|utilises|utilizes|employed|"
+        r"implemented|integrated|applied|developed|proposed|"
+        r"designed|trained|evaluated|compared|adopted|"
+        r"processed|analyzed|analysed|detected|classified|"
+        r"recognised|recognized|identified|combined)\b",
+        r"\b(?:was|were)\s+(?:used|utilized|employed|"
+        r"implemented|integrated|applied|trained|evaluated)\b",
+        r"\busing\s+(?:the\s+)?[a-z][a-z0-9 /&()_-]{1,70}\b",
+    ]
+
+    if matches(technical_patterns) and matches(technical_action_patterns):
+        return "technical_approach"
+
+    # 5. Study methodology and design.
+    # Require an actual study procedure rather than a heading or
+    # a generic reference to a literature review.
+    methodology_patterns = [
+        r"\bthe researchers? (?:collected|gathered|obtained|"
+        r"acquired|annotated|labeled|labelled|prepared|"
+        r"processed|divided|split|selected)\b",
+
+        r"\bthe authors? (?:collected|gathered|obtained|"
+        r"acquired|annotated|labeled|labelled|prepared|"
+        r"processed|divided|split|selected)\b",
+
+        r"\bimages? (?:were|was) (?:collected|gathered|"
+        r"obtained|annotated|labeled|labelled)\b",
+
+        r"\bthe dataset (?:was|were) (?:collected|created|"
+        r"prepared|annotated|divided|split)\b",
+        r"\bwe conducted\b",
+        r"\bwe carried out\b",
+        r"\bthis study (?:conducted|investigated|evaluated|examined)\b",
+        r"\bthe study (?:conducted|investigated|evaluated|employed|used)\b",
+        r"\bwe (?:investigated|evaluated|analyzed|analysed|"
+        r"collected|employed|compared)\b",
+        r"\bdata were collected\b",
+        r"\bdata was collected\b",
+        r"\bexperimental design\b",
+        r"\bcase study (?:was )?conducted\b",
+        r"\bpilot case study (?:was )?conducted\b",
+        r"\bcase study was implemented\b",
+        r"\bframework (?:was )?validated\b",
+        r"\bframework (?:was )?developed\b",
+        r"\bresults of the case study were analyzed\b",
+        r"\bresults of the case study were analysed\b",
+        r"\bquestionnaire was conducted\b",
+        r"\binterviews? were conducted\b",
+        r"\bparticipants were\b",
+        r"\bsample consisted of\b",
+        r"\bdataset was used\b",
+        r"\bdataset consisted of\b",
+        r"\bwe used a dataset\b",
+        r"\bthe dataset contained\b",
+        r"\bthis survey (?:examines|investigates|reviews|analyzes|analyses)\b",
+        r"\bthe paper (?:presents|conducts) a comprehensive survey\b",
+        r"\b(?:qualitative|quantitative|mixed[- ]methods?) research design\b",
+        r"\b(?:cross[- ]sectional|longitudinal|cohort|case[- ]control) study\b",
+        r"\b(?:randomized|randomised) controlled trial\b",
+        r"\b(?:systematic|scoping) review (?:was|were) conducted\b",
+        r"\bmeta[- ]analysis (?:was|were) conducted\b",
+        r"\bthematic analysis (?:was|were) performed\b",
+        r"\bcontent analysis (?:was|were) performed\b",
+        r"\bregression analysis (?:was|were) performed\b",
+        r"\bstatistical analysis (?:was|were) performed\b",
+        r"\bsemi[- ]structured interviews? (?:were|was) conducted\b",
+        r"\b(?:researchers?|authors?) conducted (?:semi[- ]structured )?interviews?\b",
+        r"\b(?:researchers?|authors?) conducted focus groups?\b",
+        r"\bfocus groups? (?:were|was) conducted\b",
+        r"\bparticipants were recruited\b",
+        r"\bthe sample included\b",
+        r"\bdata were analyzed using\b",
+        r"\bdata were analysed using\b",
+        r"\b(?:a|the) qualitative approach was adopted\b",
+        r"\b(?:a|the) quantitative approach was adopted\b",
+        r"\b(?:a|the) mixed[- ]methods? approach was adopted\b",
+        r"\bthe study adopted a (?:case study|survey|experimental) design\b",
+        r"\b(?:a|the) survey was conducted\b",
+        r"\bwe conducted a survey\b",
+        r"\bsurvey data were collected\b",
+        r"\barchival data were analyzed\b",
+        r"\barchival data were analysed\b",
+        r"\bcomparative analysis was conducted\b",
+        r"\bliterature review was conducted\b",
+        r"\bsystematic literature review was conducted\b",
+        r"\baction research was conducted\b",
+        r"\bparticipant observation was conducted\b",
+        r"\bfield experiment was conducted\b",
+        r"\blaboratory experiment was conducted\b",
+        r"\bdelphi method was used\b",
+        r"\bdoctrinal legal research\b",
+    ]
+
+    # Exclude background descriptions of previous studies.
+    # These statements do not describe the methodology of the current paper.
+    methodology_context_exclusions = [
+        r"^\s*according to the study conducted by\b",
+        r"^\s*the types of injuries in the study conducted by\b",
+    ]
+
+    if matches(methodology_context_exclusions):
+        return None
+
+    if matches(methodology_patterns):
+        return "methodology"
+
+
+    # 6. Supporting approaches.
     supporting_patterns = [
         r"\bdata augmentation\b",
         r"\bfeature extraction\b",
         r"\bfeature selection\b",
         r"\bhyperparameter tuning\b",
         r"\bregularization\b",
-        r"\boptimization technique\b",
-        r"\boptimization method\b",
-        r"\bpreprocessing technique\b",
-        r"\bpre-processing technique\b",
         r"\bnoise reduction\b",
-        r"\bcompression technique\b",
         r"\bmodel compression\b",
         r"\btransfer learning\b",
         r"\bensemble learning\b",
         r"\battention mechanism\b",
-        r"\btensor-train deep compression\b",
-        r"\bttdc\b",
-        r"\bmitigating overfitting\b",
-        r"\breducing overfitting\b",
-        r"\bimproving processing speed\b",
-        r"\befficient feature learning\b",
+        r"\boptimization technique\b",
     ]
 
-    if matches(supporting_patterns):
+    if matches(supporting_patterns) and matches(technical_action_patterns):
         return "supporting_approach"
-
-    # 4. Specific limitations and technical challenges
-    limitation_patterns = [
-        r"\blimitation(s)? of\b",
-        r"\blimited by\b",
-        r"\binsufficient availability\b",
-        r"\binsufficient number of\b",
-        r"\black of (data|resources|samples|information)\b",
-        r"\bscarcity of\b",
-        r"\bdata scarcity\b",
-        r"\boverfitting\b",
-        r"\bbias\b",
-        r"\bdata privacy\b",
-        r"\bprivacy and security\b",
-        r"\bsecurity concern(s)?\b",
-        r"\bhigh computational cost\b",
-        r"\bcomputationally expensive\b",
-        r"\btime-consuming\b",
-        r"\bexpensive to\b",
-        r"\bpoor generalization\b",
-        r"\blow generalization\b",
-        r"\bannotation error(s)?\b",
-        r"\blabelling error(s)?\b",
-        r"\blabeling error(s)?\b",
-        r"\bdata inconsistency\b",
-        r"\bdata silos\b",
-        r"\binsufficient data\b",
-        r"\bsmall dataset\b",
-        r"\bsmall sample size\b",
-        r"\bnot suitable for\b",
-        r"\bfails to\b",
-        r"\bdoes not address\b",
-        r"\bdoes not consider\b",
-        r"\bsystem disruptions\b",
-        r"\bhuman errors\b",
-        r"\bhardware failures\b",
-        r"\bdata quality\b.*\b(adversely|negatively|affect|impact|degrad)\b",
-        r"\b(adversely|negatively) affect\b",
-        r"\bdegrad(e|es|ed|ing)\b.*\bperformance\b",
-        r"\breduced model accuracy\b",
-        r"\bremains a challenge\b",
-        r"\bsubstantial challenge\b",
-        r"\bsignificant challenge\b",
-        r"\bdifficult to\b",
-        r"\bchallenging due to\b",
-    ]
-
-    if matches(limitation_patterns):
-        return "limitation"
-
-    # 5. Research methodology and study design
-    methodology_patterns = [
-        r"\bmethodology\b",
-        r"\bmethodological approach\b",
-        r"\bwe conducted\b",
-        r"\bthis study conducted\b",
-        r"\bthe study conducted\b",
-        r"\bwe performed\b",
-        r"\bwe investigated\b",
-        r"\bwe evaluated\b",
-        r"\bwe analyzed\b",
-        r"\bwe analysed\b",
-        r"\bwe collected\b",
-        r"\bwe employed\b",
-        r"\bwe used\b",
-        r"\bthe study uses\b",
-        r"\bthe study used\b",
-        r"\bthe study employs\b",
-        r"\bthe study employed\b",
-        r"\bdata were collected\b",
-        r"\bdata was collected\b",
-        r"\bexperimental design\b",
-        r"\bexperimental study\b",
-        r"\bcase study\b",
-        r"\bsystematic review\b",
-        r"\bliterature review\b",
-        r"\bmeta-analysis\b",
-        r"\bmeta analysis\b",
-        r"\bsurvey study\b",
-        r"\bquestionnaire\b",
-        r"\binterview(s)?\b",
-        r"\bqualitative research\b",
-        r"\bquantitative research\b",
-        r"\bmixed-methods\b",
-        r"\bmixed methods\b",
-        r"\bcross-validation\b",
-        r"\bk-fold validation\b",
-        r"\brandomized controlled trial\b",
-        r"\bcontrolled experiment\b",
-        r"\bsimulation-based study\b",
-        r"\bparticipants were\b",
-        r"\bsample consisted of\b",
-        r"\bdataset was used\b",
-        r"\b(the paper|this paper|the study|this study) conducts a (comprehensive )?(survey|review)\b",
-        r"\b(the paper|this paper|the study|this study) presents a (comprehensive )?(survey|review)\b",
-        r"\bcomprehensive survey\b",
-        r"\bnarrative review\b",
-        r"\bscoping review\b",
-        r"\bsurvey of previous studies\b",
-        r"\breview of previous studies\b",
-        r"\bthe review commences\b",
-    ]
-
-    if matches(methodology_patterns):
-        return "methodology"
-
-    # 6. Technical approaches, models, algorithms and architectures
-    technical_patterns = [
-        r"\bneural network(s)?\b",
-        r"\bconvolutional neural network(s)?\b",
-        r"\bcnn(s)?\b",
-        r"\brecurrent neural network(s)?\b",
-        r"\brnn(s)?\b",
-        r"\blstm\b",
-        r"\bgru\b",
-        r"\btransformer(s)?\b",
-        r"\bbert\b",
-        r"\bgpt\b",
-        r"\bautoencoder(s)?\b",
-        r"\bgan(s)?\b",
-        r"\bgraph neural network(s)?\b",
-        r"\bgnn(s)?\b",
-        r"\brandom forest\b",
-        r"\bsupport vector machine(s)?\b",
-        r"\bsvm\b",
-        r"\bdecision tree(s)?\b",
-        r"\bk-means\b",
-        r"\bclustering algorithm\b",
-        r"\breinforcement learning\b",
-        r"\byolo\b",
-        r"\bfast[- ]rcnn\b",
-        r"\bobject detection\b",
-        r"\bclassification algorithm\b",
-        r"\bregression model\b",
-        r"\bpredictive model\b",
-        r"\bproposed algorithm\b",
-        r"\bproposed model\b",
-        r"\bproposed framework\b",
-        r"\bmodel architecture\b",
-        r"\bobject recognition\b",
-        r"\baction recognition\b",
-        r"\bobject re-identification\b",
-        r"\bobject reidentification\b",
-        r"\bfeature learning\b",
-        r"\bdeep learning-based\b",
-        r"\bdeep neural network(s)?\b",
-    ]
-
-    if matches(technical_patterns):
-        return "technical_approach"
-
-    # 7. Applications and practical use cases
-    application_patterns = [
-        r"\bapplied to\b",
-        r"\bapplication of\b",
-        r"\bused for\b",
-        r"\bused in\b",
-        r"\bdesigned for\b",
-        r"\bdeveloped for\b",
-        r"\bdeployed in\b",
-        r"\bimplemented in\b",
-        r"\breal-world application\b",
-        r"\bclinical diagnosis\b",
-        r"\bdisease detection\b",
-        r"\bmedical diagnosis\b",
-        r"\bimage classification\b",
-        r"\bsentiment analysis\b",
-        r"\bnatural language processing\b",
-        r"\bobject tracking\b",
-        r"\bworkplace safety\b",
-        r"\bsafety monitoring\b",
-        r"\bworkplace surveillance\b",
-        r"\bhazardous zone\b",
-        r"\bsafety helmet\b",
-        r"\bnon-hardhat\b",
-        r"\bcybersecurity\b",
-        r"\bfraud detection\b",
-        r"\bcrop monitoring\b",
-        r"\btraffic prediction\b",
-    ]
-
-    if matches(application_patterns):
-        return "application"
 
     return None
 
+def classify_evidence_origin(
+    sentence: str,
+    section_origin: str = "unclear"
+) -> str:
+    text = re.sub(r"\s+", " ", sentence.lower()).strip()
+
+    # Strong indicators that the sentence describes this paper's own work.
+    current_study_patterns = [
+        r"\bwe (?:trained|conducted|carried out|performed|"
+        r"collected|created|curated|developed|implemented|"
+        r"evaluated|tested|used|proposed|designed)\b",
+
+        r"\bour dataset\b",
+        r"\bour proposed\b",
+        r"\bdataset we (?:created|curated|collected|prepared)\b",
+        r"\bcurrent dataset\b",
+        r"\bdataset we used\b",
+        r"\bwe created\b",
+        r"\bwe curated\b",
+    ]
+
+    if any(
+        re.search(pattern, text, re.IGNORECASE)
+        for pattern in current_study_patterns
+    ):
+        return "current_study"
+
+    # Strong indicators that the claim describes another publication.
+    previous_study_patterns = [
+        r"\bin another study\b",
+        r"\bin a study published\b",
+        r"\bin the study published\b",
+        r"\bin this study by\b",
+        r"\baccording to (?:the )?(?:previous|earlier) study\b",
+        r"\bprevious studies\b",
+        r"\bprior studies\b",
+        r"\bprevious research\b",
+        r"\bprior research\b",
+        r"\bthe study by\b",
+        r"\bstudies by\b",
+        r"\bthe work of\b",
+        r"\bet al\.\s*(?:\(|,)",
+        r"\b[a-z][a-z-]+(?:\s+[a-z][a-z-]+)?\s+et al\.",
+        r"\ba paper published in\b",
+        r"\ban article published in\b",
+        r"\baccording to the research team\b",
+        r"\b(?:evaluations?|benchmarks?)\s+on\s+"
+        r"(?:the\s+)?(?:ms\s+)?coco\s+dataset\b",
+    ]
+
+    if any(
+        re.search(pattern, text, re.IGNORECASE)
+        for pattern in previous_study_patterns
+    ):
+        return "previous_study"
+
+    # Numbered citations at the end usually identify a previous publication.
+    if re.search(
+        r"\[\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]\s*[.!?]?$",
+        text
+    ):
+        return "previous_study"
+
+    if section_origin in {"current_study", "previous_study"}:
+        return section_origin
+
+    return "unclear"
 
 def extract_candidate_sentences(source_text: str):
+    """Extract complete, reasonably clean and relevant research evidence."""
 
-    # Remove repeated PDF page headers and footers.
+    if not isinstance(source_text, str) or not source_text.strip():
+        return []
+
+    cleaned_text = source_text
+
+        # Preserve research section context before removing headings.
+    section_headings = [
+        (
+            r"literature review|related work|background",
+            "previous_study"
+        ),
+        (
+            r"research methodology|materials and methods|"
+            r"methodology|experimental setup|"
+            r"research design|experiments",
+            "current_study"
+        ),
+        (
+            r"results and discussion|experimental results|"
+            r"results|discussion",
+            "current_study"
+        ),
+        (
+            r"conclusions?|future work",
+            "current_study"
+        ),
+    ]
+
+    for heading_pattern, origin in section_headings:
+
+        marker = f" SECTION_CONTEXT_{origin.upper()} "
+
+        heading_regex = (
+            r"(?im)(?:^\s*|\b\d+(?:\.\d+)*\.?\s*)"
+            r"(?:"
+            + heading_pattern
+            + r")"
+            r"\s*(?=\n|[A-Z])"
+        )
+
+        cleaned_text = re.sub(
+            heading_regex,
+            marker,
+            cleaned_text,
+            flags=re.IGNORECASE
+        )
+
+    # Remove figure and table captions.
     cleaned_text = re.sub(
-        r"Volume\s+\d+.*?All rights reserved\s+\d+",
+        r"(?im)^\s*(figure|fig\.|table)\s*\d+[\s.:].*$",
         "",
-        source_text,
-        flags=re.IGNORECASE
+        cleaned_text
     )
 
-    # Remove figure captions and everything following them.
+    # Remove standalone page numbers.
     cleaned_text = re.sub(
-        r"Figure\s+\d+\s*:.*",
+        r"(?m)^\s*\d{1,3}\s*$",
+        "",
+        cleaned_text
+    )
+
+    # Remove standalone section headings.
+    cleaned_text = re.sub(
+        r"(?im)^\s*(references|bibliography|acknowledgements?|"
+        r"author contributions|conflict of interest|"
+        r"funding|appendix|literature review|"
+        r"methodology|implementation|results and discussion|"
+        r"conclusions?|experimental setup)\s*$",
+        "",
+        cleaned_text
+    )
+
+    # Remove section headings accidentally merged with sentence text.
+    cleaned_text = re.sub(
+        r"\b(?:abstract|introduction|literature review|"
+        r"related work|methodology|materials and methods|"
+        r"experimental setup|implementation|results|"
+        r"discussion|conclusion|future work)"
+        r"\s+(?=[A-Z])",
         "",
         cleaned_text,
         flags=re.IGNORECASE
     )
 
-    # Remove section headings that sometimes become attached
-    # to the beginning of extracted sentences.
-    headings = [
-        "Object Detection",
-        "Data Privacy and Security",
-        "Data Labelling",
-        "Data Labeling",
-        "Data Quality and Quantity",
-        "Complexity"
-    ]
+    # Normalize whitespace.
+    cleaned_text = re.sub(r"[ \t]+", " ", cleaned_text)
+    cleaned_text = re.sub(r"\n+", " ", cleaned_text)
+    cleaned_text = re.sub(r"\s+", " ", cleaned_text).strip()
 
-    for heading in headings:
-        cleaned_text = re.sub(
-            rf"(?im)^\s*{re.escape(heading)}\s*$",
-            "",
-            cleaned_text
-        )
-
-    # Split into sentences.
-    sentences = re.split(
-        r'(?<=[.!?])\s+(?=[A-Z(])',
-        cleaned_text
+    # Split at punctuation followed by whitespace OR an immediately
+    # adjacent capital letter. The second case handles OCR/PDF text such
+    # as "... [6].In the study...".
+    # Protect common abbreviations before sentence splitting.
+    protected_text = re.sub(
+        r"\b(et al|e\.g|i\.e|vs|fig|no|vol|dr|mr|mrs)\.",
+        lambda match: match.group(0).replace(".", "<DOT>"),
+        cleaned_text,
+        flags=re.IGNORECASE
     )
 
+    sentences = re.split(
+        r'(?<=[.!?])\s+(?=["\'(\[]?[A-Z0-9])'
+        r'|(?<=[.!?])(?=[A-Z])',
+        protected_text
+    )
+
+    # Restore the protected abbreviation periods.
+    sentences = [
+        sentence.replace("<DOT>", ".")
+        for sentence in sentences
+    ]
+
     candidates = []
+
+    current_section_origin = "unclear"
+
+    excluded_patterns = [
+        r"\bissn\b",
+        r"\bisbn\b",
+        r"\bdoi\s*:",
+        r"\bavailable online\b",
+        r"\bvolume\s+\d+\b",
+        r"\bdepartment of\b",
+        r"\buniversity of\b",
+        r"\bcorresponding author\b",
+        r"\ball rights reserved\b",
+        r"\bdownloaded from\b",
+        r"\bwww\.",
+        r"\bhttps?://",
+        r"\bkeywords\s*:",
+        r"\bcontents\s*:",
+        r"\bfigure\s+\d+\b",
+        r"\btable\s+\d+\b",
+        r"\backnowledg(?:e)?ments?\b",
+        r"\bconflict of interest\b",
+        r"\bauthor contributions\b",
+    ]
+
+    # Common OCR fragments and incomplete-word patterns.
+    common_short_words = {
+        "a", "an", "as", "at", "be", "by", "do", "for",
+        "he", "if", "in", "is", "it", "me", "my", "no",
+        "of", "on", "or", "so", "to", "up", "us", "we",
+        "the", "and", "but", "can", "not", "are", "was",
+        "were", "our", "one", "two", "use", "per",
+    }
 
     for sentence in sentences:
 
         sentence = sentence.strip()
 
-        if not sentence:
-            continue
+        # Update the current section when a heading marker appears.
+        if "SECTION_CONTEXT_" in sentence:
 
-        # Remove section headings accidentally attached
-        # to the beginning of extracted sentences.
-        for heading in headings:
+            if "SECTION_CONTEXT_CURRENT_STUDY" in sentence:
+                current_section_origin = "current_study"
+
+            elif "SECTION_CONTEXT_PREVIOUS_STUDY" in sentence:
+                current_section_origin = "previous_study"
+
             sentence = re.sub(
-                rf"(?i)^\s*{re.escape(heading)}\s+",
+                r"SECTION_CONTEXT_(?:CURRENT|PREVIOUS)_STUDY",
                 "",
                 sentence
             ).strip()
 
-        # Reject incomplete sentences caused by PDF extraction
-        # or figure captions interrupting the original text.
+        if not sentence:
+            continue
+
+        validation_text = sentence.lstrip("\"'([{ ")
+
+        # Require complete sentences.
         if not re.search(r'[.!?]["\')\]]*$', sentence):
             continue
 
-        # Reject fragments that begin in the middle of a sentence.
-        if not re.match(r'^[\s"\(\[]*[A-Z]', sentence):
+        # Require a normal capitalized beginning.
+        if not re.match(r"[A-Z]", validation_text):
             continue
 
-        # Avoid very short fragments and long contaminated passages.
-        if len(sentence) < 45 or len(sentence) > 400:
+        # Reject headings and keyword-like fragments.
+        if re.match(
+            r"(?i)^(keywords?|abstract|introduction|"
+            r"literature review|methodology|implementation|"
+            r"results and discussion|conclusion|references)\s*[:.]",
+            validation_text
+        ):
             continue
 
-        # Reject document titles and generic author commentary.
-        excluded_phrases = [
-            "application of automated intelligent",
-            "acknowledgment",
-            "however, we have discussed the employment of deep learning"
+        # Restrict sentence length.
+        if not 45 <= len(sentence) <= 400:
+            continue
+
+        words = re.findall(r"\b[\w'-]+\b", sentence)
+
+        if len(words) < 8:
+            continue
+
+        # Reject excessive OCR corruption.
+        alphabetic_chars = sum(char.isalpha() for char in sentence)
+        total_chars = sum(not char.isspace() for char in sentence)
+
+        if total_chars == 0:
+            continue
+
+        alphabetic_ratio = alphabetic_chars / total_chars
+
+        if alphabetic_ratio < 0.55:
+            continue
+
+        # Reject suspiciously malformed tokens.
+        tokens = sentence.split()
+
+        malformed_tokens = sum(
+            1 for token in tokens
+            if (
+                len(token) > 25
+                or re.search(r"[A-Za-z]{2,}\d{3,}", token)
+                or re.search(r"\d{4,}[A-Za-z]{2,}", token)
+            )
+        )
+
+        if malformed_tokens / max(len(tokens), 1) > 0.15:
+            continue
+
+        # Reject sentences containing too many isolated OCR fragments.
+        short_fragment_count = sum(
+            1 for word in words
+            if (
+                len(word) <= 2
+                and word.isalpha()
+                and word.lower() not in common_short_words
+            )
+        )
+
+        if short_fragment_count / max(len(words), 1) > 0.20:
+            continue
+
+                # Reject sentences containing multiple OCR-corrupted fragments.
+        # This targets broken words and unrelated text merged together.
+        ocr_corruption_patterns = [
+            r"\b(?:irrele|failorate|similational|moti)\b",
+            r"\b[A-Za-z]{2,}\s+[A-Za-z]{1,3}\s+"
+            r"(?:often|resulted|recent|advances|state-of-the-art)\b",
+            r"\b(?:Once\)|irrele|failorate)\b",
         ]
+
+        if any(
+            re.search(pattern, sentence, re.IGNORECASE)
+            for pattern in ocr_corruption_patterns
+        ):
+            continue
+
+        # Reject sentences with several suspiciously incomplete words.
+        suspicious_fragments = re.findall(
+            r"\b[A-Za-z]{2,}(?:orate|le|mot)\b",
+            sentence
+        )
+
+        if len(suspicious_fragments) >= 2:
+            continue
 
         sentence_lower = sentence.lower()
 
         if any(
-            phrase in sentence_lower
-            for phrase in excluded_phrases
+            re.search(pattern, sentence_lower)
+            for pattern in excluded_patterns
+        ):
+            continue
+
+        # Reject obvious bibliography-style entries.
+        # Do not reject "et al." because it can identify previous studies.
+        if re.search(
+            r"\b(vol\.|no\.\s*\d|pp\.\s*\d+|"
+            r"proceedings of the|journal of the)\b",
+            sentence_lower
+        ):
+            continue
+
+        # Reject obvious bibliography-style titles with no research action.
+        if (
+            sentence.count(":") >= 1
+            and not re.search(
+                r"\b(used|employed|implemented|developed|"
+                r"proposed|evaluated|conducted|achieved|"
+                r"demonstrated|compared)\b",
+                sentence_lower
+            )
         ):
             continue
 
@@ -799,10 +1144,15 @@ def extract_candidate_sentences(source_text: str):
         candidates.append({
             "category": category,
             "claim": sentence,
-            "evidence_quote": sentence
+            "evidence_quote": sentence,
+            "evidence_origin": classify_evidence_origin(
+                sentence,
+                current_section_origin
+            )
         })
 
     return candidates
+
 
 def extract_evidence_facts(evidence: list[dict]) -> list[dict]:
 
@@ -859,6 +1209,10 @@ def extract_evidence_facts(evidence: list[dict]) -> list[dict]:
                 "category": category,
                 "claim": claim,
                 "evidence_quote": evidence_quote,
+                "evidence_origin": fact.get(
+                    "evidence_origin",
+                    "unclear"
+                ),
                 "source_number": source_number
             })
 
@@ -962,6 +1316,7 @@ def analyze_research(
         extracted_facts_text += (
             f"FACT_ID: {fact_id}\n"
             f"CATEGORY: {fact['category'].upper()}\n"
+            f"EVIDENCE ORIGIN: {fact.get('evidence_origin', 'unclear').upper()}\n"
             f"CLAIM: {fact['claim']}\n"
             f"EVIDENCE QUOTE: {fact['evidence_quote']}\n\n"
         )
@@ -1102,13 +1457,20 @@ def analyze_research(
             in normalized_categories
         ]
 
-    def build_fact_paragraph(facts):
-        """Build a paragraph without duplicate facts."""
+    def build_fact_paragraph(facts, evidence_origin=None):
+        """Build a paragraph from verified facts without duplicates."""
 
         sentences = []
         used_ids = set()
 
         for fact in facts:
+
+            if (
+                evidence_origin is not None
+                and fact.get("evidence_origin", "unclear")
+                != evidence_origin
+            ):
+                continue
 
             fact_id = fact.get("fact_id")
 
@@ -1122,13 +1484,16 @@ def analyze_research(
                 used_ids.add(fact_id)
 
         return " ".join(sentences)
-
     # --------------------------------------------------
     # 2. Retrieve facts by category
     # --------------------------------------------------
 
     technical_facts = get_facts_by_category(
         "TECHNICAL_APPROACH"
+    )
+
+    methodology_facts = get_facts_by_category(
+        "METHODOLOGY"
     )
 
     result_facts = get_facts_by_category(
@@ -1167,31 +1532,13 @@ def analyze_research(
         != "REPORTED_RESULT"
     ]
 
-    # Fallback for cases where main_findings is empty.
+    # Fallback: use all verified methods and approaches. This is
+    # domain-independent and does not privilege any particular model,
+    # application area or discipline.
     if not selected_approach_facts:
-
-        relevant_keywords = [
-            "object detection",
-            "object recognition",
-            "object re-identification",
-            "action recognition",
-            "helmet detection",
-            "yolo",
-            "fast-rcnn",
-            "faster-rcnn",
-            "hazardous zone",
-            "perilous area",
-            "non-hardhat"
-        ]
-
-        selected_approach_facts = [
-            fact
-            for fact in technical_facts
-            if any(
-                keyword in fact.get("claim", "").lower()
-                for keyword in relevant_keywords
-            )
-        ]
+        selected_approach_facts = (
+            technical_facts + methodology_facts + supporting_facts
+        )
 
     # --------------------------------------------------
     # 4. Remove recommendations from limitation summaries
@@ -1235,16 +1582,44 @@ def analyze_research(
     if approach_paragraph:
         relevance_sections.append(
             "The reviewed literature identifies the following "
-            "techniques and workplace safety applications: "
+            "research methods and analytical or technical approaches: "
             + approach_paragraph
         )
 
-    result_paragraph = build_fact_paragraph(result_facts)
+    current_result_paragraph = build_fact_paragraph(
+        result_facts,
+        "current_study"
+    )
 
-    if result_paragraph:
+    previous_result_paragraph = build_fact_paragraph(
+        result_facts,
+        "previous_study"
+    )
+
+    unclear_result_paragraph = build_fact_paragraph(
+        result_facts,
+        "unclear"
+    )
+
+    if current_result_paragraph:
         relevance_sections.append(
-            "Reported results from the reviewed studies: "
-            + result_paragraph
+            "Results produced by the current study: "
+            + current_result_paragraph
+        )
+
+    if previous_result_paragraph:
+        relevance_sections.append(
+            "Results reported by previously published studies "
+            "cited in the current paper: "
+            + previous_result_paragraph
+        )
+
+    if unclear_result_paragraph:
+        relevance_sections.append(
+            "Reported results with uncertain study attribution. "
+            "These findings should not be treated as verified "
+            "experiments of the current paper: "
+            + unclear_result_paragraph
         )
 
     supporting_paragraph = build_fact_paragraph(
@@ -1290,19 +1665,39 @@ def analyze_research(
 
     if approach_paragraph:
         summary_sections.append(
-            "Techniques and Applications\n"
+            "Research Methods and Approaches\n"
             + approach_paragraph
         )
 
     # Reported results.
 
-    if result_paragraph:
+    # Results from the current paper.
+
+    if current_result_paragraph:
         summary_sections.append(
-            "Reported Results\n"
-            "The following results are reported in the "
-            "reviewed literature. They should not be interpreted "
-            "as experiments conducted by the review authors.\n"
-            + result_paragraph
+            "Results of the Current Study\n"
+            + current_result_paragraph
+        )
+
+    # Results from previously published studies.
+
+    if previous_result_paragraph:
+        summary_sections.append(
+            "Results from Previous Studies\n"
+            "These findings belong to other publications cited "
+            "in the current paper and are not experiments "
+            "conducted by the current paper's authors.\n"
+            + previous_result_paragraph
+        )
+
+    # Results with uncertain attribution.
+
+    if unclear_result_paragraph:
+        summary_sections.append(
+            "Results with Uncertain Attribution\n"
+            "The available evidence does not establish which "
+            "study produced these results.\n"
+            + unclear_result_paragraph
         )
 
     # Supporting approaches.
@@ -1358,6 +1753,32 @@ def analyze_research(
         evidence_quality_notes.append(
             f"The retrieved evidence includes "
             f"{len(distinct_papers)} distinct research papers."
+        )
+
+    origin_counts = {
+        "current_study": 0,
+        "previous_study": 0,
+        "unclear": 0
+    }
+
+    for fact in extracted_facts:
+        origin = fact.get("evidence_origin", "unclear")
+
+        if origin in origin_counts:
+            origin_counts[origin] += 1
+
+    evidence_quality_notes.append(
+        f"Evidence attribution: "
+        f"{origin_counts['current_study']} current-study facts, "
+        f"{origin_counts['previous_study']} previous-study facts, "
+        f"and {origin_counts['unclear']} facts with unclear origin."
+    )
+
+    if origin_counts["unclear"] > 0:
+        evidence_quality_notes.append(
+            "Some extracted claims have uncertain study attribution. "
+            "They are presented separately and should be verified "
+            "against the original publications."
         )
 
     if not selected_approach_facts:
@@ -1484,5 +1905,6 @@ def analyze_research(
         "research_question": research_question,
         "total_chunks_analyzed": len(chunks),
         "analysis": formatted_analysis,
+        "evidence_facts": extracted_facts,
         "sources": evidence
     }

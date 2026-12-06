@@ -26,6 +26,7 @@ Return ONLY valid JSON.
 Use exactly this structure:
 
 {
+    "research_domain": "Primary academic discipline or interdisciplinary area",
     "research_objective": "Main research objective",
     "subtopics": [
         "Subtopic 1",
@@ -48,6 +49,10 @@ Use exactly this structure:
 
 Rules:
 
+- Infer the primary research domain from the research question.
+- Use an appropriate academic discipline or "Interdisciplinary"
+  when the question spans multiple fields.
+- Do not assume a fixed list of domains or prioritize any one discipline.
 - Generate 4 to 6 subtopics.
 - Generate 4 to 6 academic search queries.
 - Generate relevant inclusion and exclusion criteria.
@@ -99,6 +104,7 @@ def extract_json(response: str) -> dict:
 def validate_plan(plan: dict) -> dict:
 
     required_fields = [
+        "research_domain",
         "research_objective",
         "subtopics",
         "search_queries",
@@ -114,10 +120,16 @@ def validate_plan(plan: dict) -> dict:
                 f"Missing planning field: {field}"
             )
 
+    if (
+        not isinstance(plan["research_domain"], str)
+        or not plan["research_domain"].strip()
+    ):
+        raise ValueError("Invalid research domain.")
+
     if not isinstance(plan["research_objective"], str):
         raise ValueError("Invalid research objective.")
 
-    for field in required_fields[1:]:
+    for field in required_fields[2:]:
 
         if not isinstance(plan[field], list):
             raise ValueError(

@@ -29,8 +29,8 @@ try:
     result = analyze_research(
         research_question=research_question,
         project_id=project_id,
-        max_chunks=5,
-        paper_ids=[2]
+        max_chunks=30,
+        paper_ids=[4]
     )
 
     # Stop execution timer
