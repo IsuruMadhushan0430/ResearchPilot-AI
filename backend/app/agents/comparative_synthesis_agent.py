@@ -1,4 +1,4 @@
-
+﻿
 import json
 import re
 import time
@@ -105,41 +105,33 @@ COMPARISON_OUTPUT_SCHEMA = build_comparison_schema()
 
 def build_semantic_verification_schema():
 
-    decision_schema = {
-        "type": "object",
-        "properties": {
-            "field": {
-                "type": "string"
-            },
-            "claim_index": {
-                "type": "integer"
-            },
-            "evidence_id": {
-                "type": "string"
-            },
-            "verdict": {
-                "type": "string"
-            },
-            "reason": {
-                "type": "string"
-            }
-        },
-        "required": [
-            "field",
-            "claim_index",
-            "evidence_id",
-            "verdict",
-            "reason"
-        ],
-        "additionalProperties": False
-    }
-
     return {
         "type": "object",
         "properties": {
             "decisions": {
                 "type": "array",
-                "items": decision_schema
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "verdict": {
+                            "type": "string",
+                            "enum": [
+                                "supports",
+                                "partially_supports",
+                                "does_not_support",
+                                "uncertain"
+                            ]
+                        },
+                        "reason": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "verdict",
+                        "reason"
+                    ],
+                    "additionalProperties": False
+                }
             }
         },
         "required": ["decisions"],
@@ -147,9 +139,67 @@ def build_semantic_verification_schema():
     }
 
 
-SEMANTIC_VERIFICATION_SCHEMA = (
-    build_semantic_verification_schema()
-)
+SEMANTIC_VERIFICATION_SCHEMA = build_semantic_verification_schema()
+
+def print_comparison_stage_diagnostics(
+    stage_name: str,
+    comparison: dict,
+    evidence_lookup: dict
+) -> None:
+    """Report claim and citation counts without changing results."""
+
+    print(f"\n{'=' * 65}")
+    print(f"COMPARISON DIAGNOSTICS: {stage_name}")
+    print("=" * 65)
+
+    for field in COMPARISON_FIELDS:
+
+        claims = comparison.get(field, [])
+
+        if not isinstance(claims, list):
+            claims = []
+
+        citation_count = 0
+        multi_paper_claim_count = 0
+
+        for item in claims:
+
+            if not isinstance(item, dict):
+                continue
+
+            evidence_ids = item.get("evidence_ids", [])
+
+            if not isinstance(evidence_ids, list):
+                continue
+
+            citation_count += len(evidence_ids)
+
+            paper_ids = set()
+
+            for evidence_id in evidence_ids:
+
+                evidence = evidence_lookup.get(evidence_id)
+
+                if evidence is None:
+                    continue
+
+                try:
+                    paper_ids.add(int(evidence["paper_id"]))
+                except (KeyError, TypeError, ValueError):
+                    continue
+
+            if len(paper_ids) >= 2:
+                multi_paper_claim_count += 1
+
+        print(
+            f"{field}: "
+            f"claims={len(claims)}, "
+            f"citations={citation_count}, "
+            f"multi-paper claims={multi_paper_claim_count}"
+        )
+
+    print("=" * 65)
+
 
 
 def verify_comparison_evidence(
@@ -217,40 +267,24 @@ def verify_comparison_evidence(
                 expected_pairs.add(pair)
 
                 verification_items.append({
-
                     "field": field,
-
                     "claim_index": claim_index,
-
+                    "evidence_id": evidence_id,
+                    "paper_id": evidence.get("paper_id"),
+                    "paper_title": evidence.get("paper_title"),
                     "comparison_claim": claim_text,
-
-                    "evidence": {
-                        "evidence_id": evidence_id,
-
-                        "paper_id": evidence.get("paper_id"),
-
-                        "paper_title": evidence.get("paper_title"),
-
-                        "category": evidence.get("category"),
-
-                        "extracted_claim": evidence.get("claim"),
-
-                        "original_evidence_quote": evidence.get(
-                            "evidence_quote",
-                            ""
-                        ),
-
-                        "evidence_origin": evidence.get(
-                            "evidence_origin",
-                            "unclear"
-                        ),
-
-                        "page_number": evidence.get(
-                            "page_number"
-                        )
-                    }
+                    "category": evidence.get("category"),
+                    "extracted_claim": evidence.get("claim"),
+                    "original_evidence_quote": evidence.get(
+                        "evidence_quote",
+                        ""
+                    ),
+                    "evidence_origin": evidence.get(
+                        "evidence_origin",
+                        "unclear"
+                    ),
+                    "page_number": evidence.get("page_number")
                 })
-
     # --------------------------------------------------
     # STEP 2: Nothing to verify
     # --------------------------------------------------
@@ -272,98 +306,326 @@ def verify_comparison_evidence(
     # --------------------------------------------------
 
     system_prompt = """
-You are an independent research evidence verification system.
+You are an independent academic evidence verification system.
 
-Your task is to determine whether each individual evidence
-record genuinely supports its associated comparison claim.
+Your task is to decide whether ONE original evidence quotation
+supports its associated comparison claim.
 
-You must evaluate the actual meaning of the evidence.
+THE MOST IMPORTANT RULE:
 
-STRICT RULES:
+Judge the original_evidence_quote directly against
+the comparison_claim.
 
-1. Compare the comparison claim with the original evidence quote.
+The original_evidence_quote is the primary evidence.
+The extracted_claim is supplementary metadata only.
 
-2. The extracted evidence claim provides additional context,
-   but the original quote must support the extracted claim.
+Do not substitute the extracted_claim for the original quotation.
+Do not use paper titles, categories, or general knowledge
+to establish support.
 
-3. Matching categories do NOT establish semantic support.
+VERDICT DEFINITIONS:
 
-4. Matching research topics do NOT establish semantic support.
+1. supports:
+   The original quotation directly and substantively establishes
+   the complete comparison claim.
 
-5. Evidence from the same broad subject area is not necessarily
-   evidence for the same limitation, result, method, or finding.
+2. partially_supports:
+   The quotation establishes a meaningful part of the claim,
+   but another meaningful part remains unsupported.
 
-6. Do not infer missing information.
+3. does_not_support:
+   The quotation does not establish the claim, or discusses
+   a different underlying concept.
 
-7. Do not use general knowledge to establish support.
+4. uncertain:
+   The quotation is too ambiguous or incomplete to decide.
 
-8. A citation supports a claim only when its evidence directly
-   and substantively supports the statement.
+IMPORTANT SEMANTIC EQUIVALENCE RULE:
 
-9. If the evidence supports only part of a compound claim,
-   classify it as partially_supports.
+Different wording does not mean different meaning.
 
-10. If the evidence is ambiguous, insufficient, unrelated,
-    or does not establish the claim, use uncertain or
-    does_not_support.
+Do not require the original quotation to contain the exact
+words used in the comparison claim.
 
-11. Be particularly careful when comparing limitations.
-    Different limitations must not be treated as a shared
-    limitation merely because both are classified as
-    limitations.
+For example:
 
-12. Evaluate every supplied evidence record independently.
+Comparison claim:
+"Insufficient training data is a limitation."
 
-VERDICTS:
+Original quotation:
+"The small size of the training dataset limited the model's
+ability to recognize several unsafe behaviours."
 
+Verdict: supports.
+
+Reason:
+"Limited training data directly establishes the underlying limitation."
+
+Another example:
+
+Comparison claim:
+"Data privacy and security are significant challenges."
+
+Original quotation:
+"Ensuring data privacy and security during data sharing
+and storage remains a significant challenge."
+
+Verdict: supports.
+
+Reason:
+"The quotation explicitly identifies privacy and security challenges."
+
+IMPORTANT NEGATIVE EXAMPLE:
+
+Comparison claim:
+"Data privacy and security are significant challenges."
+
+Original quotation:
+"The limited number of training examples resulted
+in reduced model accuracy."
+
+Verdict: does_not_support.
+
+Reason:
+"The quotation discusses training data, not privacy or security."
+
+LIMITATION RULES:
+
+- A quotation can establish a limitation without using
+  the exact word "limitation".
+- A quotation describing a problem, constraint, drawback,
+  or challenge can support a limitation claim when it
+  establishes the same underlying problem.
+- Different consequences of the same underlying problem
+  do not automatically make the limitations different.
+- However, unrelated problems must never be treated
+  as equivalent.
+- Do not infer a problem that the quotation does not establish.
+
+COMPOUND CLAIM RULE:
+
+If a claim contains multiple meaningful statements,
+the quotation must establish all of them to receive supports.
+
+Use partially_supports only if a meaningful part is established
+and another meaningful part is not established.
+
+EVALUATION RULES:
+
+1. Evaluate every evidence record independently.
+2. Compare the exact comparison_claim with the exact
+   original_evidence_quote.
+3. Matching topics do not establish semantic support.
+4. Matching evidence categories do not establish support.
+5. Do not infer missing information.
+6. Do not use general knowledge.
+7. Do not accept a quotation merely because it is related
+   to the same broad research topic.
+8. Do not require exact lexical matching.
+9. Do not use extracted_claim as a replacement for
+   the original quotation.
+10. Be strict, but recognize genuine semantic equivalence.
+
+OUTPUT RULES:
+
+Return exactly one decision for each supplied evidence record.
+
+Each decision must contain only:
+- verdict
+- reason
+
+The decisions must preserve the exact input order.
+
+Do not return identifiers, paper IDs, claim indexes,
+field names, or additional properties.
+
+Allowed verdicts:
 - supports
 - partially_supports
 - does_not_support
 - uncertain
 
-Return one decision for every supplied claim-evidence pair.
-
-Do not invent evidence IDs, fields, or claim indexes.
 Do not omit decisions.
+Do not combine evidence records.
 """
+    # --------------------------------------------------
+    # STEP 3: Verify evidence in small batches
+    # --------------------------------------------------
 
-    user_prompt = (
-        "Verify the following research comparison evidence.\n\n"
-        + json.dumps(
-            verification_items,
-            ensure_ascii=False,
-            indent=2
-        )
+    BATCH_SIZE = 4
+
+    batches = [
+        verification_items[index:index + BATCH_SIZE]
+        for index in range(0, len(verification_items), BATCH_SIZE)
+    ]
+
+    decisions = []
+
+    print(
+        f"\nRunning semantic verification in "
+        f"{len(batches)} batches..."
     )
 
-    print("\nRunning semantic evidence verification...")
+    for batch_number, batch in enumerate(batches, start=1):
 
-    raw_response = ollama_client.generate(
-        system_prompt=system_prompt,
-        user_prompt=user_prompt,
-        output_format=SEMANTIC_VERIFICATION_SCHEMA
-    )
-
-    parsed_response = parse_json_response(raw_response)
-    print("\nRAW SEMANTIC VERIFICATION RESPONSE:")
-    print("=" * 60)
-    print(raw_response)
-    print("=" * 60)
-
-    if not isinstance(parsed_response, dict):
-
-        raise ValueError(
-            "Semantic verification returned invalid JSON."
+        print(
+            f"\nVerification batch {batch_number}/{len(batches)} "
+            f"({len(batch)} evidence pairs)"
         )
 
-    decisions = parsed_response.get("decisions")
+        batch_prompt = (
+            "Independently verify every evidence record below.\n\n"
 
-    if not isinstance(decisions, list):
+            "Each record contains:\n"
+            "- comparison_claim: the statement being evaluated\n"
+            "- original_evidence_quote: the primary evidence\n"
+            "- extracted_claim: supplementary metadata only\n\n"
 
-        raise ValueError(
-            "Semantic verification returned no valid decisions."
+            "Compare comparison_claim directly with "
+            "original_evidence_quote.\n\n"
+
+            "Important calibration:\n"
+            "A quotation explicitly describing data privacy and "
+            "security as a significant challenge SUPPORTS a claim "
+            "that data privacy and security are significant challenges.\n\n"
+
+            "A quotation describing insufficient training samples "
+            "and reduced accuracy does NOT support a claim about "
+            "data privacy and security.\n\n"
+
+            "Do not require exact wording when the underlying meaning "
+            "is clearly established.\n\n"
+
+            "Return exactly one decision per record, in the same order.\n"
+            "Each decision must contain only verdict and reason.\n"
+            "Keep each reason concise, maximum 15 words.\n\n"
+
+            "EVIDENCE RECORDS:\n"
+
+            + json.dumps(
+                batch,
+                ensure_ascii=False,
+                indent=2
+            )
         )
 
+        print("\n" + "=" * 70)
+        print("DEBUG: EXACT VERIFICATION BATCH SENT TO OLLAMA")
+        print("=" * 70)
+
+        for index, record in enumerate(batch, start=1):
+            print(f"\nRECORD {index}")
+            print("Field:", record.get("field"))
+            print("Evidence ID:", record.get("evidence_id"))
+            print("Comparison claim:", record.get("comparison_claim"))
+            print("Original evidence quote:", record.get("original_evidence_quote"))
+            print("Extracted claim:", record.get("extracted_claim"))
+            print("Paper ID:", record.get("paper_id"))
+
+        print("=" * 70)
+
+        try:
+
+            print("\nDEBUG: EXACT PROMPTS SENT TO OLLAMA")
+            print("\nSYSTEM PROMPT:")
+            print(system_prompt)
+            print("\nUSER PROMPT:")
+            print(batch_prompt)
+            print("=" * 70)
+
+            raw_response = ollama_client.generate(
+                system_prompt=system_prompt,
+                user_prompt=batch_prompt,
+                output_format=SEMANTIC_VERIFICATION_SCHEMA
+            )
+
+            print("\nRAW SEMANTIC VERIFIER RESPONSE:")
+            print(raw_response)
+
+            parsed_response = parse_json_response(raw_response)
+
+            batch_decisions = parsed_response.get("decisions")
+
+            if not isinstance(batch_decisions, list):
+
+                raise ValueError(
+                    "Batch returned no valid decisions list."
+                )
+
+            # Every evidence pair must receive exactly one decision.
+            if len(batch_decisions) != len(batch):
+
+                raise ValueError(
+                    f"Expected {len(batch)} decisions, "
+                    f"received {len(batch_decisions)}. "
+                    "Rejecting the entire batch."
+                )
+
+            allowed_verdicts = {
+                "supports",
+                "partially_supports",
+                "does_not_support",
+                "uncertain"
+            }
+
+            mapped_decisions = []
+
+            for original_item, model_decision in zip(
+                batch,
+                batch_decisions
+            ):
+
+                if not isinstance(model_decision, dict):
+
+                    raise ValueError(
+                        "A batch decision is not a valid object."
+                    )
+
+                verdict = model_decision.get("verdict")
+                reason = model_decision.get("reason")
+
+                if (
+                    not isinstance(verdict, str)
+                    or verdict.strip().lower() not in allowed_verdicts
+                    or not isinstance(reason, str)
+                    or not reason.strip()
+                ):
+
+                    raise ValueError(
+                        "A batch decision contains an invalid "
+                        "verdict or reason."
+                    )
+
+                # Python supplies the original identifiers.
+                # Ollama never generates or modifies them.
+                mapped_decisions.append({
+
+                    "field": original_item["field"],
+
+                    "claim_index": original_item["claim_index"],
+
+                    "evidence_id": (
+                        original_item["evidence_id"]
+                    ),
+
+                    "verdict": verdict.strip().lower(),
+
+                    "reason": reason.strip()
+                })
+
+            decisions.extend(mapped_decisions)
+
+            print(
+                f"Valid positional decisions received: "
+                f"{len(mapped_decisions)}/{len(batch)}"
+            )
+
+        except Exception as error:
+
+            # Fail closed: the entire failed batch remains unverified.
+            print(
+                f"Verification batch {batch_number} failed: {error}"
+            )
     # --------------------------------------------------
     # STEP 4: Validate verifier decisions
     # --------------------------------------------------
@@ -1066,13 +1328,36 @@ to the same category as another selected record.
 
 For COMMON LIMITATIONS:
 
-1. Identify one specific limitation concept.
-2. Find evidence explicitly describing that same
-   limitation in each independent publication.
-3. Select only the evidence records that directly
-   establish that limitation.
-4. If two independent publications do not support
-   the same limitation, do not generate the claim.
+1. Identify the narrowest meaningful limitation concept
+   genuinely shared by at least two independent papers.
+
+2. Compare the actual meaning of the original evidence
+   quotations, not merely their wording.
+
+3. When limitations overlap, identify only their shared
+   core concept.
+
+4. Write the claim using only information explicitly
+   supported by every cited publication.
+
+5. Exclude paper-specific causes, consequences, metrics
+   and explanatory details unless every cited paper
+   independently supports them.
+
+6. Example:
+   - Paper A: insufficient training samples cause
+     overfitting and reduced model accuracy.
+   - Paper B: limited training data prevents recognition
+     of some unsafe behaviours.
+   - Valid shared concept: limited training data.
+   - Invalid shared claim: both papers demonstrate
+     overfitting and reduced accuracy.
+
+7. Keep paper-specific details out of shared claims.
+
+8. If no meaningful shared limitation is explicitly
+   supported by at least two independent publications,
+   do not generate a claim.
 
 For DIFFERENCES:
 
@@ -1167,11 +1452,14 @@ a contradiction.
 
 5. COMMON LIMITATIONS
 
-A shared limitation must be explicitly supported by
-limitation evidence from at least two independent papers.
+A shared limitation must be supported by limitation
+evidence from at least two independent papers.
 
-Do not use evidence from only one paper to claim
-that multiple publications share a limitation.
+The comparative claim must express only the common
+concept supported by every cited paper.
+
+Do not include paper-specific consequences or details
+unless every cited paper supports them.
 
 6. CROSS-STUDY RESEARCH GAPS
 
@@ -2135,8 +2423,28 @@ a more comprehensive-looking report.
             output_format=COMPARISON_OUTPUT_SCHEMA
         )
 
+        print("\nRAW OLLAMA COMPARATIVE RESPONSE:")
+        print("=" * 70)
+        print(raw_response)
+        print("=" * 70)
+
+        print(
+            f"Comparison prompt length: {len(user_prompt)} characters"
+        )
+
         parsed_comparison = parse_json_response(
             raw_response
+        )
+
+        if not isinstance(parsed_comparison, dict):
+            raise ValueError(
+                "Ollama returned an invalid comparison structure."
+            )
+
+        print_comparison_stage_diagnostics(
+            "GENERATED",
+            parsed_comparison,
+            evidence_lookup
         )
 
     except Exception as error:
@@ -2180,6 +2488,12 @@ a more comprehensive-looking report.
 
         parsed_comparison = verification_result["comparison"]
 
+        print_comparison_stage_diagnostics(
+            "AFTER SEMANTIC VERIFICATION",
+            parsed_comparison,
+            evidence_lookup
+        )
+
         print("\nSemantic verification completed successfully.")
 
     except Exception as error:
@@ -2220,6 +2534,12 @@ a more comprehensive-looking report.
             parsed_comparison,
             evidence_lookup
         )
+    )
+
+    print_comparison_stage_diagnostics(
+        "AFTER DETERMINISTIC VALIDATION",
+        validated_comparison,
+        evidence_lookup
     )
 
     # --------------------------------------------------
@@ -2381,3 +2701,6 @@ a more comprehensive-looking report.
             2
         )
     }
+
+
+

@@ -31,7 +31,7 @@ class OllamaClient:
             "stream": False,
             "options": {
                 "temperature": 0.1,
-                "num_ctx": 4096,
+                "num_ctx": 12288,
                 "num_predict": 1200
             }
         }
