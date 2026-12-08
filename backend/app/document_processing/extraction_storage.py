@@ -30,3 +30,15 @@ def save_extraction(paper_id: int, extraction: dict) -> str:
         )
 
     return str(output_path)
+def load_extraction(paper_id: int) -> dict | None:
+    input_path = EXTRACTION_DIR / f"{paper_id}.json"
+
+    if not input_path.exists():
+        return None
+
+    with open(
+        input_path,
+        "r",
+        encoding="utf-8"
+    ) as file:
+        return json.load(file)

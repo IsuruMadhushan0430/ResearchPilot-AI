@@ -1,7 +1,12 @@
-from datetime import datetime, timezone
+﻿from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Boolean, DateTime, ForeignKey, Integer, JSON, String
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,7 +16,10 @@ from app.models.base import Base
 class VerificationResult(Base):
     __tablename__ = "verification_results"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
 
     paper_id: Mapped[int] = mapped_column(
         ForeignKey("papers.id"),
