@@ -8,6 +8,7 @@ from app.api.papers import router as papers_router
 from app.api.verification import router as verification_router
 from app.api.rag import router as rag_router
 from app.api.synthesis_verification import router as synthesis_verification_router
+from app.api.workflow import router as workflow_router
 
 from app.database.connection import test_postgres_connection
 from app.vectorstore.qdrant_store import test_qdrant_connection
@@ -75,3 +76,4 @@ app.include_router(papers_router)
 app.include_router(verification_router)
 app.include_router(rag_router)
 app.include_router(synthesis_verification_router)
+app.include_router(workflow_router)

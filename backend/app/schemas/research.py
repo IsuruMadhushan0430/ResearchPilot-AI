@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+﻿from pydantic import BaseModel, Field
 
 
 class PaperDiscoveryRequest(BaseModel):
@@ -16,6 +16,7 @@ class DiscoveredPaperResponse(BaseModel):
     paper_url: str | None = None
     pdf_url: str | None = None
     is_open_access: bool = False
+
 
 class RAGRequest(BaseModel):
     question: str = Field(

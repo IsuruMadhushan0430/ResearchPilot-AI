@@ -231,39 +231,108 @@ def run_research_workflow(
             "stages": stages
         }
 
+   
     # --------------------------------------------------
     # 4. RETRIEVAL AGENT
     # --------------------------------------------------
 
+    retrieval_results = []
+    successful_paper_ids = []
+    attempted_papers = 0
+    retrieval_batches = 0
+
     try:
-        retrieval_result = retrieve_research_papers(
-            papers=selected_papers,
-            project_id=project_id,
-            max_papers=max_retrieval_papers
-        )
+        # Continue through discovery-ranked candidates until
+        # the requested number of successful retrievals is
+        # reached or all discovered candidates are exhausted.
+        #
+        # The Retrieval Agent accepts at most 10 papers per call.
+
+        while (
+            attempted_papers < len(selected_papers)
+            and len(successful_paper_ids) < max_retrieval_papers
+        ):
+
+            remaining_successes = (
+                max_retrieval_papers - len(successful_paper_ids)
+            )
+
+            batch_size = min(
+                10,
+                remaining_successes,
+                len(selected_papers) - attempted_papers
+            )
+
+            batch = selected_papers[
+                attempted_papers:attempted_papers + batch_size
+            ]
+
+            if not batch:
+                break
+
+            retrieval_batch = retrieve_research_papers(
+                papers=batch,
+                project_id=project_id,
+                max_papers=len(batch)
+            )
+
+            retrieval_batches += 1
+            attempted_papers += len(batch)
+
+            for item in retrieval_batch.get("results", []):
+
+                retrieval_results.append(item)
+
+                paper_id = item.get("paper_id")
+
+                if (
+                    item.get("status") == "completed"
+                    and paper_id is not None
+                    and paper_id not in successful_paper_ids
+                ):
+                    successful_paper_ids.append(paper_id)
+
+        retrieval_result = {
+            "agent": "Retrieval Agent",
+            "status": (
+                "completed" if successful_paper_ids
+                else "failed"
+            ),
+            "total_processed": len(retrieval_results),
+            "successful": len(successful_paper_ids),
+            "failed": sum(
+                1 for item in retrieval_results
+                if item.get("status") == "failed"
+            ),
+            "skipped": sum(
+                1 for item in retrieval_results
+                if item.get("status") == "skipped"
+            ),
+            "attempted_papers": attempted_papers,
+            "retrieval_batches": retrieval_batches,
+            "results": retrieval_results
+        }
 
         stages["retrieval"] = retrieval_result
 
     except Exception as exc:
+
         stages["retrieval"] = {
             "agent": "Retrieval Agent",
             "status": "failed",
-            "error": str(exc)
+            "error": str(exc),
+            "total_processed": len(retrieval_results),
+            "successful": len(successful_paper_ids),
+            "results": retrieval_results
         }
 
         return {
             "workflow_status": "partially_completed",
             "project_id": project_id,
             "research_question": research_question,
+            "message": "Retrieval encountered an error.",
             "stages": stages
         }
-
-    successful_paper_ids = [
-        item["paper_id"]
-        for item in retrieval_result.get("results", [])
-        if item.get("status") == "completed"
-        and item.get("paper_id") is not None
-    ]
 
     if not successful_paper_ids:
         return {

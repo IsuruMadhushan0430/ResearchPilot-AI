@@ -1,0 +1,417 @@
+﻿{
+    "success":  true,
+    "project_id":  1,
+    "project_title":  "Workplace Safety Monitoring",
+    "workflow":  {
+                     "workflow_status":  "partially_completed",
+                     "project_id":  1,
+                     "research_question":  "How can deep learning improve real-time workplace safety monitoring?",
+                     "message":  "No papers were successfully retrieved and indexed. Analysis and synthesis were not started.",
+                     "stages":  {
+                                    "planning":  {
+                                                     "research_question":  "How can deep learning improve real-time workplace safety monitoring?",
+                                                     "agent":  "Planning Agent",
+                                                     "status":  "completed",
+                                                     "plan":  {
+                                                                  "research_domain":  "Interdisciplinary",
+                                                                  "research_objective":  "To explore the integration of deep learning techniques in real-time workplace safety monitoring systems.",
+                                                                  "subtopics":  [
+                                                                                    "Real-time monitoring systems",
+                                                                                    "Deep learning algorithms",
+                                                                                    "Safety protocols and standards",
+                                                                                    "Workplace environments",
+                                                                                    "Data privacy and security",
+                                                                                    "User interface design"
+                                                                                ],
+                                                                  "search_queries":  [
+                                                                                         "Real-time workplace safety monitoring systems and deep learning",
+                                                                                         "Integration of deep learning in safety monitoring",
+                                                                                         "Deep learning algorithms for real-time workplace safety",
+                                                                                         "Safety protocols and deep learning",
+                                                                                         "Data privacy in real-time safety monitoring systems",
+                                                                                         "User interface design for real-time safety monitoring"
+                                                                                     ],
+                                                                  "inclusion_criteria":  [
+                                                                                             "Peer-reviewed articles and conference papers",
+                                                                                             "Research studies published within the last 5 years",
+                                                                                             "Focus on real-time workplace safety monitoring",
+                                                                                             "Use of deep learning techniques",
+                                                                                             "English language publications"
+                                                                                         ],
+                                                                  "exclusion_criteria":  [
+                                                                                             "Case studies with limited data",
+                                                                                             "Pilot studies with small sample sizes",
+                                                                                             "Non-peer-reviewed sources",
+                                                                                             "Focus on historical data analysis",
+                                                                                             "Focus on safety protocols without deep learning implementation"
+                                                                                         ],
+                                                                  "expected_outputs":  [
+                                                                                           "A comprehensive review of existing real-time safety monitoring systems",
+                                                                                           "An analysis of deep learning algorithms used in safety monitoring",
+                                                                                           "A comparative study of different deep learning approaches",
+                                                                                           "A discussion on the challenges and opportunities of integrating deep learning",
+                                                                                           "Recommendations for future research directions",
+                                                                                           "A prototype of a real-time safety monitoring system with deep learning integration"
+                                                                                       ]
+                                                              }
+                                                 },
+                                    "discovery":  {
+                                                      "agent":  "Discovery Agent",
+                                                      "status":  "completed",
+                                                      "research_domain":  "Interdisciplinary",
+                                                      "search_queries_used":  6,
+                                                      "successful_searches":  6,
+                                                      "failed_searches":  0,
+                                                      "unique_papers_found":  10,
+                                                      "search_history":  [
+                                                                             {
+                                                                                 "query":  "Real-time workplace safety monitoring systems and deep learning",
+                                                                                 "total_results":  114942,
+                                                                                 "returned_results":  5
+                                                                             },
+                                                                             {
+                                                                                 "query":  "Integration of deep learning in safety monitoring",
+                                                                                 "total_results":  686951,
+                                                                                 "returned_results":  5
+                                                                             },
+                                                                             {
+                                                                                 "query":  "Deep learning algorithms for real-time workplace safety",
+                                                                                 "total_results":  52419,
+                                                                                 "returned_results":  5
+                                                                             },
+                                                                             {
+                                                                                 "query":  "Safety protocols and deep learning",
+                                                                                 "total_results":  573694,
+                                                                                 "returned_results":  5
+                                                                             },
+                                                                             {
+                                                                                 "query":  "Data privacy in real-time safety monitoring systems",
+                                                                                 "total_results":  396099,
+                                                                                 "returned_results":  5
+                                                                             },
+                                                                             {
+                                                                                 "query":  "User interface design for real-time safety monitoring",
+                                                                                 "total_results":  421895,
+                                                                                 "returned_results":  5
+                                                                             }
+                                                                         ],
+                                                      "errors":  [
+
+                                                                 ],
+                                                      "papers":  [
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W7135062657",
+                                                                         "title":  "AI-Driven Real-Time Workplace Safety Monitoring System for Industrial Environments",
+                                                                         "authors":  "Tahmina Akter Anondi",
+                                                                         "abstract":  "Pakistan\u0027s industrial sector, employing millions in manufacturing and construction, faces significant workplace safety challenges, with$\\mathbf{1. 9}$million reported injuries in 2020-2021 alone. Inadequate labor regulations and limited safety oversight further exacerbate the risks, especially for low-wage workers. This project proposes an AI-driven real-time monitoring system utilizing computer vision and deep learning to enhance workplace safety at Dawlence\u0027s sheet metal plant in Karachi. The system will analyze live video footage from factory CCTV cameras to detect unsafe behaviors, such as the absence of protective gear and hazardous machinery operation. By issuing real-time alerts, it will help prevent accidents, ensuring both employee safety and regulatory compliance. Additionally, the system will generate insightful safety reports, aiding in refining Dawlence\u0027s safety protocols. Designed for scalability, this solution can be adapted to various industrial settings, contributing to a safer and more compliant work environment.",
+                                                                         "doi":  "https://doi.org/10.1109/raai67517.2025.11423210",
+                                                                         "publication_year":  2025,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.1109/raai67517.2025.11423210",
+                                                                         "pdf_url":  null,
+                                                                         "is_open_access":  false,
+                                                                         "relevance_score":  34.86,
+                                                                         "rank":  1
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W7165755251",
+                                                                         "title":  "IoT and AI for Real-Time Safety Monitoring",
+                                                                         "authors":  "Prakash Upadhyay, S. Pushpalatha, N. Raja Kumar, Vinay Raj R., Anjaneyulu Gudla, R. Suyam Praba, S. Bala Krishnan",
+                                                                         "abstract":  "Industrial systems, healthcare, smart cities, and transportation are just a few of the many areas that stand to benefit from the new opportunities for real-time safety monitoring made possible by the merging of the IoT with AI. Internet of Things (IoT) enables continuous data collection through linked devices and sensors; artificial intelligence (AI) enhances this ecosystem by real-time data analysis, trend detection, risk forecasting, and preventative action initiation. This chapter delves into the new frontiers of safety monitoring made possible by the integration of IoT and AI. It covers several frameworks and architectures, showcases real-world applications, and tackles issues like data privacy, latency, scalability, and energy efficiency. Future directions are also covered, including edge AI, federated learning, and the Internet of Things made possible by 6G.",
+                                                                         "doi":  "https://doi.org/10.4018/979-8-3373-3231-4.ch008",
+                                                                         "publication_year":  2026,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.4018/979-8-3373-3231-4.ch008",
+                                                                         "pdf_url":  null,
+                                                                         "is_open_access":  false,
+                                                                         "relevance_score":  32.69,
+                                                                         "rank":  1
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W2112429987",
+                                                                         "title":  "Task-based User Interface Design",
+                                                                         "authors":  "Martijn van Welie",
+                                                                         "abstract":  null,
+                                                                         "doi":  null,
+                                                                         "publication_year":  2001,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "http://hdl.handle.net/1871/10326",
+                                                                         "pdf_url":  "https://research.vu.nl/files/75835730/complete%20dissertation.pdf",
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  28.4,
+                                                                         "rank":  1
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W4405855792",
+                                                                         "title":  "Evolving Safety Protocols: Deep Learning-Enabled Detection of Personal Protective Equipment",
+                                                                         "authors":  "Mustafa Alahmid, Kishankumar Bhimani, Khushbu Saradva, Sushil Ghildiyal, Sayed Aryan Saeedi, Saraa Ali, Yan Han, Evgeny Filippov",
+                                                                         "abstract":  "To give shift in safety protocols, we have employed advanced deep learning algorithms and frameworks (Shrestha and Mahmood in IEEE Access 7:53,040â53,065, 2019 [ 25 ]) to construct an innovative AI model. The designed model detects the usage of personal protective equipment (PPE) (Personal protective equipment. Geneva: World Health Organization, 2020 [ 18 ]) by workers in high-risk industries such as construction and manufacturing. We have used Googleâs TensorFlow object detection API (Sai and Sasikala in Object detection and count of objects in image using tensor flow object detection API, pp 542â546, 2019 [ 22 ]) to modify and train a model for dual purposes: PPE detection and face recognition. The state-of-the-art of this research is to substantially enhance safety compliance by addressing the prevalent issue of PPE non-compliance. To emphasis this, we have developed a pioneering software prototype that synergizes PPE detection with a face recognition-based clock-in system. This prototype demonstrates impressive object detection metrics with a mean average precision (mAP) of 0.9 for vests and 0.85 for helmets. Moreover, it exhibited efficient face recognition with a successful threshold range of 17â20%. The implementation of AI in our system promises significant enhancements to worker safety, while concurrently reducing the financial burden associated with big hazards and accidents. Beyond the development and performance of the system, this paper provides a thorough exploration of the encountered challenges, potential real-world applications (particularly in employee monitoring and clock-in systems), and the future implications of this study on research and practical applications in the field of AI-integrated safety compliance.",
+                                                                         "doi":  "https://doi.org/10.1007/978-981-97-7794-5_7",
+                                                                         "publication_year":  2024,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.1007/978-981-97-7794-5_7",
+                                                                         "pdf_url":  null,
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  28.28,
+                                                                         "rank":  1
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W4410061250",
+                                                                         "title":  "Deep Learning-Based Face and Helmet Detection System for Workplace Safety and Attendance Tracking",
+                                                                         "authors":  null,
+                                                                         "abstract":  "In modern industrial and construction environments, maintaining accurate employee attendance and enforcing strict safety compliance are vital components of efficient workforce management. This project presents an AI-driven, real-time attendance and safety monitoring system that leverages deep learning technologies to address these critical needs. The system integrates facial recognition using a high-precision deep learning model from the face recognition library and helmet detection using the YOLOv8 object detection algorithm. It ensures that attendance is marked only when an employee is both properly identified and wearing the required safety helmet, thereby promoting safety standards while eliminating identity fraud or proxy attendance. Captured data such as employee name, helmet status, and timestamp is stored securely in Firebase Firestore, providing real-time synchronization and robust cloud-based data management. An intelligent alert mechanism is also embedded into the system, which triggers a notification when unauthorized individuals or non-compliant workers are detected, enhancing on-site security and proactive incident response.A Flutterbased mobile application complements the system by providing real-time access to attendance and safety compliance records, offering a user-friendly interface for administrators and supervisors to monitor workforce activities. This intelligent framework not only automates routine attendance tasks but also supports scalable safety enforcement, contributing to a safer and more accountable working environment. By combining artificial intelligence, cloud computing, and real-time monitoring, the system paves the way for smarter workforce governance in safety-critical sectors.",
+                                                                         "doi":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                         "publication_year":  2025,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                         "pdf_url":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  24.62,
+                                                                         "rank":  1
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W4410227225",
+                                                                         "title":  "Smart Personal Protective Equipment (PPE) Systems: Integrating Deep Learning to Improve Workplace Safety",
+                                                                         "authors":  "Pawan Kumar Vishwakarma, Muthuvel Raj Suyambu",
+                                                                         "abstract":  "The use of PPE is mandatory for workers in organizations with high risks, such as construction companies and factories. However, sustaining the correct and appropriate use of PPE is one of the significant concerns in healthcare organizations. This study proposes the design and test of a SMART PPE system that incorporates deep learning to improve safety. The approach described in the proposed system utilizes the use of real-time object detection coupled with sensor data to monitor and detect the presence as well as usage of PPEs and, in case of non-compliance, alert the workers as well as supervisors. The present paper discusses the development of a SMART PPE system with deep learning to minimize the risk of workplace hazards. To detect compliance with PPEs, real-time object detection with YOLOv7 is used, and the maximum accuracy of 97. 29%, precision of 91. 75%, recall of 96. 39%, and F1 score of 94. 01%. Through the inclusion of sensors and edge computing, the system gives an automated and real-time alert system and minimizes human supervision to improve safety measures. The study also focuses on the performance of the system and discusses possible problems, which are the reliability of the sensors and the requirement for constant connection, which are suggested in a number of directions in future research.",
+                                                                         "doi":  "https://doi.org/10.1109/iatmsi64286.2025.10985311",
+                                                                         "publication_year":  2025,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.1109/iatmsi64286.2025.10985311",
+                                                                         "pdf_url":  null,
+                                                                         "is_open_access":  false,
+                                                                         "relevance_score":  24.37,
+                                                                         "rank":  2
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W2041411856",
+                                                                         "title":  "A Graphical User Interface in WLAN Monitoring and Management System",
+                                                                         "authors":  "Jiantao Gu, Jun Jia Zheng, Shufen Zhang",
+                                                                         "abstract":  "AbstractâThis paper aims at providing a graphical user interface for WLAN monitoring and management system âWLAN Inspectorâ, which gives network operators the software and performance management tools necessary to monitor and manage network availability, achieve real-time monitoring (7 Ã 24 hours) and intelligent management, report on IP networks performance, and troubleshoot issues through a single Web-based graphical user interface. The overall framework design of graphical interface, brief description of each module, and the detailed design in the basic information interface are discussed in this paper. The WLAN monitoring and management system has multiple functions: real-time network monitoring, real-time protocol analysis, information, statistics, safety testing and network performance monitoring, etc. This system can give Video Frame Capture for Mac, analyze the WLAN traffic characteristics, detect possible security vulnerabilities, and give the appropriate solution. Index TermsâGraphical user interface, Wireless LAN, WLAN Inspector, real-time monitoring.",
+                                                                         "doi":  "https://doi.org/10.4304/jnw.7.4.644-651",
+                                                                         "publication_year":  2012,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.4304/jnw.7.4.644-651",
+                                                                         "pdf_url":  null,
+                                                                         "is_open_access":  false,
+                                                                         "relevance_score":  23.64,
+                                                                         "rank":  2
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W2898725981",
+                                                                         "title":  "Real-Time Monitoring and Prediction of Airspace Safety",
+                                                                         "authors":  "Indranil Roychoudhury, Lilly Spirkovska, Matthew J. Daigle, Edward Balaban, Shankar Sankararaman, Chetan S. Kulkarni, Scott D. Poll, Kai Goebel",
+                                                                         "abstract":  "The U.S. National Airspace System (NAS) has reached an extremely high level of safety in recent years. However, it will only become more difficult to maintain the current level of safety with the forecasted increase in operations, and so the FAA has been making revolutionary changes to the NAS to both expand capacity and ensure safety. Our work complements these efforts by developing a novel model-based framework for real-time monitoring and prediction of the safety of the NAS. Our framework is divided into two parts: (offline) safety analysis and modeling part, and a real-time (online) monitoring and prediction of safety. The goal of the safety analysis task is to identify hazards to flight (distilled from several national databases) and to codify these hazards within our framework such that we can monitor and predict them. From these we define safety metrics that can be monitored and predicted using dynamic models of airspace operations, aircraft, and weather, along with a rigorous, mathematical treatment of uncertainty. We demonstrate our overall approach and highlight the advantages of this approach over the current state-of-the-art through simulated scenarios.",
+                                                                         "doi":  null,
+                                                                         "publication_year":  2018,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "http://hdl.handle.net/2060/20180006637",
+                                                                         "pdf_url":  "https://ntrs.nasa.gov/api/citations/20180006637/downloads/20180006637.pdf",
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  23.61,
+                                                                         "rank":  3
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W4411003934",
+                                                                         "title":  "Advancements in Real-Time Safety Gear Recognition at Construction Sites: A Deep Learning Perspective",
+                                                                         "authors":  "Manish N Narkhede, Rahul S Chaudhari",
+                                                                         "abstract":  "This paper introduces a deep learning methodology for automated safety gear recognition at construction sites, addressing the limitations of labor-intensive and error-prone traditional monitoring methods. Employing a Convolutional Neural Network (CNN), the system is trained on diverse images of construction workers with varying safety gear compliance levels. The real-time model effectively identifies essential safety gear such as helmets, vests, gloves, and goggles, exhibiting high accuracy and low false negatives. Preliminary results underscore the potential for enhanced site safety, accident reduction, and improved regulatory compliance. Beyond construction, this system holds broader applicability across industries requiring safety gear, marking a significant contribution to the role of artificial intelligence in workplace safety. The model achieves a notable precision rate of 90.5%, a recall rate of 88.7%, an F1-score of 89.6%, and an average Average Precision (mAP) of 87.2% at a 0.5 Intersection over Union (IoU) threshold.",
+                                                                         "doi":  "https://doi.org/10.21203/rs.3.rs-6706387/v1",
+                                                                         "publication_year":  2025,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.21203/rs.3.rs-6706387/v1",
+                                                                         "pdf_url":  "https://www.researchsquare.com/article/rs-6706387/latest.pdf",
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  22.86,
+                                                                         "rank":  3
+                                                                     },
+                                                                     {
+                                                                         "openalex_id":  "https://openalex.org/W4417505722",
+                                                                         "title":  "Privacy-Centric Smart Video Surveillance Framework for Real-Time Safety Monitoring",
+                                                                         "authors":  "Bibhudatta Behera, Keerthana C, Samitha Halli, L Chinthan, MS. Mamatha",
+                                                                         "abstract":  "The increasing integration of Smart Video Surveillance (SVS) into contemporary urban infrastructures presents a fundamental conflict between augmenting public security and preserving personal privacy. Legacy surveillance systems are often encumbered by notable latency, intensive computational overhead, and significant privacy vulnerabilities. This manuscript introduces a real-time, privacy-conscious SVS framework designed to surmount these obstacles through a computationally efficient, frame-centric analytical approach. Our system incorporates effective heuristic-driven algorithms, including pixel-based analysis for fire detection and a geometric pose-ratio method for identifying falls, which allows for deployment on standard consumer-grade hardware. A thorough evaluation demonstrates that our framework achieves a detection accuracy to 97.4%, a significant leap from the 73.72% accuracy of benchmark models. By leveraging edge computing, we also diminish end-to-end latency from 36 seconds to below two seconds. The framework is further secured with 128-bit end-to-end encryption and a selective data storage protocol that reduces the retention of sensitive data, thereby ensuring compliance with data protection regulations like General Data Protection Regulation and Health Insurance Portability and Accountability Act . The final result is a scalable, secure, and exceptionally efficient solution that establishes a new benchmark for next-generation intelligent surveillance technologies.",
+                                                                         "doi":  "https://doi.org/10.63363/aijfr.2025.v06i06.2495",
+                                                                         "publication_year":  2025,
+                                                                         "source":  "OpenAlex",
+                                                                         "paper_url":  "https://doi.org/10.63363/aijfr.2025.v06i06.2495",
+                                                                         "pdf_url":  "https://aijfr.com/papers/2025/6/2495.pdf",
+                                                                         "is_open_access":  true,
+                                                                         "relevance_score":  22.17,
+                                                                         "rank":  2
+                                                                     }
+                                                                 ]
+                                                  },
+                                    "paper_storage":  {
+                                                          "status":  "completed",
+                                                          "storage":  {
+                                                                          "saved":  8,
+                                                                          "duplicates":  2,
+                                                                          "linked_to_project":  8
+                                                                      },
+                                                          "matched_papers":  10,
+                                                          "papers":  [
+                                                                         {
+                                                                             "paper_id":  3,
+                                                                             "title":  "AI-Driven Real-Time Workplace Safety Monitoring System for Industrial Environments",
+                                                                             "authors":  "Tahmina Akter Anondi",
+                                                                             "abstract":  "Pakistan\u0027s industrial sector, employing millions in manufacturing and construction, faces significant workplace safety challenges, with$\\mathbf{1. 9}$million reported injuries in 2020-2021 alone. Inadequate labor regulations and limited safety oversight further exacerbate the risks, especially for low-wage workers. This project proposes an AI-driven real-time monitoring system utilizing computer vision and deep learning to enhance workplace safety at Dawlence\u0027s sheet metal plant in Karachi. The system will analyze live video footage from factory CCTV cameras to detect unsafe behaviors, such as the absence of protective gear and hazardous machinery operation. By issuing real-time alerts, it will help prevent accidents, ensuring both employee safety and regulatory compliance. Additionally, the system will generate insightful safety reports, aiding in refining Dawlence\u0027s safety protocols. Designed for scalability, this solution can be adapted to various industrial settings, contributing to a safer and more compliant work environment.",
+                                                                             "doi":  "https://doi.org/10.1109/raai67517.2025.11423210",
+                                                                             "publication_year":  2025,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.1109/raai67517.2025.11423210",
+                                                                             "pdf_url":  null,
+                                                                             "is_open_access":  false
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  11,
+                                                                             "title":  "IoT and AI for Real-Time Safety Monitoring",
+                                                                             "authors":  "Prakash Upadhyay, S. Pushpalatha, N. Raja Kumar, Vinay Raj R., Anjaneyulu Gudla, R. Suyam Praba, S. Bala Krishnan",
+                                                                             "abstract":  "Industrial systems, healthcare, smart cities, and transportation are just a few of the many areas that stand to benefit from the new opportunities for real-time safety monitoring made possible by the merging of the IoT with AI. Internet of Things (IoT) enables continuous data collection through linked devices and sensors; artificial intelligence (AI) enhances this ecosystem by real-time data analysis, trend detection, risk forecasting, and preventative action initiation. This chapter delves into the new frontiers of safety monitoring made possible by the integration of IoT and AI. It covers several frameworks and architectures, showcases real-world applications, and tackles issues like data privacy, latency, scalability, and energy efficiency. Future directions are also covered, including edge AI, federated learning, and the Internet of Things made possible by 6G.",
+                                                                             "doi":  "https://doi.org/10.4018/979-8-3373-3231-4.ch008",
+                                                                             "publication_year":  2026,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.4018/979-8-3373-3231-4.ch008",
+                                                                             "pdf_url":  null,
+                                                                             "is_open_access":  false
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  12,
+                                                                             "title":  "Task-based User Interface Design",
+                                                                             "authors":  "Martijn van Welie",
+                                                                             "abstract":  null,
+                                                                             "doi":  null,
+                                                                             "publication_year":  2001,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "http://hdl.handle.net/1871/10326",
+                                                                             "pdf_url":  "https://research.vu.nl/files/75835730/complete%20dissertation.pdf",
+                                                                             "is_open_access":  true
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  13,
+                                                                             "title":  "Evolving Safety Protocols: Deep Learning-Enabled Detection of Personal Protective Equipment",
+                                                                             "authors":  "Mustafa Alahmid, Kishankumar Bhimani, Khushbu Saradva, Sushil Ghildiyal, Sayed Aryan Saeedi, Saraa Ali, Yan Han, Evgeny Filippov",
+                                                                             "abstract":  "To give shift in safety protocols, we have employed advanced deep learning algorithms and frameworks (Shrestha and Mahmood in IEEE Access 7:53,040â53,065, 2019 [ 25 ]) to construct an innovative AI model. The designed model detects the usage of personal protective equipment (PPE) (Personal protective equipment. Geneva: World Health Organization, 2020 [ 18 ]) by workers in high-risk industries such as construction and manufacturing. We have used Googleâs TensorFlow object detection API (Sai and Sasikala in Object detection and count of objects in image using tensor flow object detection API, pp 542â546, 2019 [ 22 ]) to modify and train a model for dual purposes: PPE detection and face recognition. The state-of-the-art of this research is to substantially enhance safety compliance by addressing the prevalent issue of PPE non-compliance. To emphasis this, we have developed a pioneering software prototype that synergizes PPE detection with a face recognition-based clock-in system. This prototype demonstrates impressive object detection metrics with a mean average precision (mAP) of 0.9 for vests and 0.85 for helmets. Moreover, it exhibited efficient face recognition with a successful threshold range of 17â20%. The implementation of AI in our system promises significant enhancements to worker safety, while concurrently reducing the financial burden associated with big hazards and accidents. Beyond the development and performance of the system, this paper provides a thorough exploration of the encountered challenges, potential real-world applications (particularly in employee monitoring and clock-in systems), and the future implications of this study on research and practical applications in the field of AI-integrated safety compliance.",
+                                                                             "doi":  "https://doi.org/10.1007/978-981-97-7794-5_7",
+                                                                             "publication_year":  2024,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.1007/978-981-97-7794-5_7",
+                                                                             "pdf_url":  null,
+                                                                             "is_open_access":  false
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  14,
+                                                                             "title":  "Deep Learning-Based Face and Helmet Detection System for Workplace Safety and Attendance Tracking",
+                                                                             "authors":  null,
+                                                                             "abstract":  "In modern industrial and construction environments, maintaining accurate employee attendance and enforcing strict safety compliance are vital components of efficient workforce management. This project presents an AI-driven, real-time attendance and safety monitoring system that leverages deep learning technologies to address these critical needs. The system integrates facial recognition using a high-precision deep learning model from the face recognition library and helmet detection using the YOLOv8 object detection algorithm. It ensures that attendance is marked only when an employee is both properly identified and wearing the required safety helmet, thereby promoting safety standards while eliminating identity fraud or proxy attendance. Captured data such as employee name, helmet status, and timestamp is stored securely in Firebase Firestore, providing real-time synchronization and robust cloud-based data management. An intelligent alert mechanism is also embedded into the system, which triggers a notification when unauthorized individuals or non-compliant workers are detected, enhancing on-site security and proactive incident response.A Flutterbased mobile application complements the system by providing real-time access to attendance and safety compliance records, offering a user-friendly interface for administrators and supervisors to monitor workforce activities. This intelligent framework not only automates routine attendance tasks but also supports scalable safety enforcement, contributing to a safer and more accountable working environment. By combining artificial intelligence, cloud computing, and real-time monitoring, the system paves the way for smarter workforce governance in safety-critical sectors.",
+                                                                             "doi":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                             "publication_year":  2025,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                             "pdf_url":  "https://doi.org/10.17148/ijarcce.2025.14487",
+                                                                             "is_open_access":  true
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  10,
+                                                                             "title":  "Smart Personal Protective Equipment (PPE) Systems: Integrating Deep Learning to Improve Workplace Safety",
+                                                                             "authors":  "Pawan Kumar Vishwakarma, Muthuvel Raj Suyambu",
+                                                                             "abstract":  "The use of PPE is mandatory for workers in organizations with high risks, such as construction companies and factories. However, sustaining the correct and appropriate use of PPE is one of the significant concerns in healthcare organizations. This study proposes the design and test of a SMART PPE system that incorporates deep learning to improve safety. The approach described in the proposed system utilizes the use of real-time object detection coupled with sensor data to monitor and detect the presence as well as usage of PPEs and, in case of non-compliance, alert the workers as well as supervisors. The present paper discusses the development of a SMART PPE system with deep learning to minimize the risk of workplace hazards. To detect compliance with PPEs, real-time object detection with YOLOv7 is used, and the maximum accuracy of 97. 29%, precision of 91. 75%, recall of 96. 39%, and F1 score of 94. 01%. Through the inclusion of sensors and edge computing, the system gives an automated and real-time alert system and minimizes human supervision to improve safety measures. The study also focuses on the performance of the system and discusses possible problems, which are the reliability of the sensors and the requirement for constant connection, which are suggested in a number of directions in future research.",
+                                                                             "doi":  "https://doi.org/10.1109/iatmsi64286.2025.10985311",
+                                                                             "publication_year":  2025,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.1109/iatmsi64286.2025.10985311",
+                                                                             "pdf_url":  null,
+                                                                             "is_open_access":  false
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  15,
+                                                                             "title":  "A Graphical User Interface in WLAN Monitoring and Management System",
+                                                                             "authors":  "Jiantao Gu, Jun Jia Zheng, Shufen Zhang",
+                                                                             "abstract":  "AbstractâThis paper aims at providing a graphical user interface for WLAN monitoring and management system âWLAN Inspectorâ, which gives network operators the software and performance management tools necessary to monitor and manage network availability, achieve real-time monitoring (7 Ã 24 hours) and intelligent management, report on IP networks performance, and troubleshoot issues through a single Web-based graphical user interface. The overall framework design of graphical interface, brief description of each module, and the detailed design in the basic information interface are discussed in this paper. The WLAN monitoring and management system has multiple functions: real-time network monitoring, real-time protocol analysis, information, statistics, safety testing and network performance monitoring, etc. This system can give Video Frame Capture for Mac, analyze the WLAN traffic characteristics, detect possible security vulnerabilities, and give the appropriate solution. Index TermsâGraphical user interface, Wireless LAN, WLAN Inspector, real-time monitoring.",
+                                                                             "doi":  "https://doi.org/10.4304/jnw.7.4.644-651",
+                                                                             "publication_year":  2012,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.4304/jnw.7.4.644-651",
+                                                                             "pdf_url":  null,
+                                                                             "is_open_access":  false
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  16,
+                                                                             "title":  "Real-Time Monitoring and Prediction of Airspace Safety",
+                                                                             "authors":  "Indranil Roychoudhury, Lilly Spirkovska, Matthew J. Daigle, Edward Balaban, Shankar Sankararaman, Chetan S. Kulkarni, Scott D. Poll, Kai Goebel",
+                                                                             "abstract":  "The U.S. National Airspace System (NAS) has reached an extremely high level of safety in recent years. However, it will only become more difficult to maintain the current level of safety with the forecasted increase in operations, and so the FAA has been making revolutionary changes to the NAS to both expand capacity and ensure safety. Our work complements these efforts by developing a novel model-based framework for real-time monitoring and prediction of the safety of the NAS. Our framework is divided into two parts: (offline) safety analysis and modeling part, and a real-time (online) monitoring and prediction of safety. The goal of the safety analysis task is to identify hazards to flight (distilled from several national databases) and to codify these hazards within our framework such that we can monitor and predict them. From these we define safety metrics that can be monitored and predicted using dynamic models of airspace operations, aircraft, and weather, along with a rigorous, mathematical treatment of uncertainty. We demonstrate our overall approach and highlight the advantages of this approach over the current state-of-the-art through simulated scenarios.",
+                                                                             "doi":  null,
+                                                                             "publication_year":  2018,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "http://hdl.handle.net/2060/20180006637",
+                                                                             "pdf_url":  "https://ntrs.nasa.gov/api/citations/20180006637/downloads/20180006637.pdf",
+                                                                             "is_open_access":  true
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  17,
+                                                                             "title":  "Advancements in Real-Time Safety Gear Recognition at Construction Sites: A Deep Learning Perspective",
+                                                                             "authors":  "Manish N Narkhede, Rahul S Chaudhari",
+                                                                             "abstract":  "This paper introduces a deep learning methodology for automated safety gear recognition at construction sites, addressing the limitations of labor-intensive and error-prone traditional monitoring methods. Employing a Convolutional Neural Network (CNN), the system is trained on diverse images of construction workers with varying safety gear compliance levels. The real-time model effectively identifies essential safety gear such as helmets, vests, gloves, and goggles, exhibiting high accuracy and low false negatives. Preliminary results underscore the potential for enhanced site safety, accident reduction, and improved regulatory compliance. Beyond construction, this system holds broader applicability across industries requiring safety gear, marking a significant contribution to the role of artificial intelligence in workplace safety. The model achieves a notable precision rate of 90.5%, a recall rate of 88.7%, an F1-score of 89.6%, and an average Average Precision (mAP) of 87.2% at a 0.5 Intersection over Union (IoU) threshold.",
+                                                                             "doi":  "https://doi.org/10.21203/rs.3.rs-6706387/v1",
+                                                                             "publication_year":  2025,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.21203/rs.3.rs-6706387/v1",
+                                                                             "pdf_url":  "https://www.researchsquare.com/article/rs-6706387/latest.pdf",
+                                                                             "is_open_access":  true
+                                                                         },
+                                                                         {
+                                                                             "paper_id":  18,
+                                                                             "title":  "Privacy-Centric Smart Video Surveillance Framework for Real-Time Safety Monitoring",
+                                                                             "authors":  "Bibhudatta Behera, Keerthana C, Samitha Halli, L Chinthan, MS. Mamatha",
+                                                                             "abstract":  "The increasing integration of Smart Video Surveillance (SVS) into contemporary urban infrastructures presents a fundamental conflict between augmenting public security and preserving personal privacy. Legacy surveillance systems are often encumbered by notable latency, intensive computational overhead, and significant privacy vulnerabilities. This manuscript introduces a real-time, privacy-conscious SVS framework designed to surmount these obstacles through a computationally efficient, frame-centric analytical approach. Our system incorporates effective heuristic-driven algorithms, including pixel-based analysis for fire detection and a geometric pose-ratio method for identifying falls, which allows for deployment on standard consumer-grade hardware. A thorough evaluation demonstrates that our framework achieves a detection accuracy to 97.4%, a significant leap from the 73.72% accuracy of benchmark models. By leveraging edge computing, we also diminish end-to-end latency from 36 seconds to below two seconds. The framework is further secured with 128-bit end-to-end encryption and a selective data storage protocol that reduces the retention of sensitive data, thereby ensuring compliance with data protection regulations like General Data Protection Regulation and Health Insurance Portability and Accountability Act . The final result is a scalable, secure, and exceptionally efficient solution that establishes a new benchmark for next-generation intelligent surveillance technologies.",
+                                                                             "doi":  "https://doi.org/10.63363/aijfr.2025.v06i06.2495",
+                                                                             "publication_year":  2025,
+                                                                             "source":  "OpenAlex",
+                                                                             "paper_url":  "https://doi.org/10.63363/aijfr.2025.v06i06.2495",
+                                                                             "pdf_url":  "https://aijfr.com/papers/2025/6/2495.pdf",
+                                                                             "is_open_access":  true
+                                                                         }
+                                                                     ]
+                                                      },
+                                    "retrieval":  {
+                                                      "agent":  "Retrieval Agent",
+                                                      "status":  "failed",
+                                                      "total_processed":  5,
+                                                      "successful":  0,
+                                                      "failed":  0,
+                                                      "skipped":  5,
+                                                      "results":  [
+                                                                      {
+                                                                          "paper_id":  3,
+                                                                          "title":  "AI-Driven Real-Time Workplace Safety Monitoring System for Industrial Environments",
+                                                                          "status":  "skipped",
+                                                                          "reason":  "This paper is not marked as Open Access."
+                                                                      },
+                                                                      {
+                                                                          "paper_id":  11,
+                                                                          "title":  "IoT and AI for Real-Time Safety Monitoring",
+                                                                          "status":  "skipped",
+                                                                          "reason":  "This paper is not marked as Open Access."
+                                                                      },
+                                                                      {
+                                                                          "paper_id":  12,
+                                                                          "title":  "Task-based User Interface Design",
+                                                                          "status":  "skipped",
+                                                                          "reason":  "HTTP 403"
+                                                                      },
+                                                                      {
+                                                                          "paper_id":  13,
+                                                                          "title":  "Evolving Safety Protocols: Deep Learning-Enabled Detection of Personal Protective Equipment",
+                                                                          "status":  "skipped",
+                                                                          "reason":  "This paper is not marked as Open Access."
+                                                                      },
+                                                                      {
+                                                                          "paper_id":  14,
+                                                                          "title":  "Deep Learning-Based Face and Helmet Detection System for Workplace Safety and Attendance Tracking",
+                                                                          "status":  "skipped",
+                                                                          "reason":  "HTTP 302"
+                                                                      }
+                                                                  ]
+                                                  }
+                                }
+                 }
+}

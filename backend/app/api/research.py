@@ -1,13 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+﻿from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.research.paper_discovery import discover_papers
 from app.research.paper_storage import save_papers_to_project
-from app.schemas.research import (
-    PaperDiscoveryRequest,
-    DiscoveredPaperResponse
-)
+from app.schemas.research import PaperDiscoveryRequest
+
 
 router = APIRouter(
     prefix="/api/research",
