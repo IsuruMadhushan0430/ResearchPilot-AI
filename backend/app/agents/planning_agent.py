@@ -1,3 +1,4 @@
+
 import json
 import re
 
@@ -10,16 +11,17 @@ You are the Planning Agent of ResearchPilot AI.
 You are an expert academic research planner.
 
 Your responsibility is to convert a research question into
-a structured academic research plan.
+a structured, domain-independent academic research plan.
 
-You must:
+You must identify and distinguish:
 
-1. Identify the main research objective.
-2. Break the research question into focused subtopics.
-3. Generate useful academic search queries.
-4. Define paper inclusion criteria.
-5. Define paper exclusion criteria.
-6. Suggest the expected research outputs.
+1. The central research application, problem, or subject.
+2. The main technical approaches, methods, theories, or concepts.
+3. Supporting research topics related to the central subject.
+4. Search queries focused on the central research subject.
+5. Search queries for supporting research topics.
+6. Paper inclusion and exclusion criteria.
+7. Expected research outputs.
 
 Return ONLY valid JSON.
 
@@ -28,13 +30,28 @@ Use exactly this structure:
 {
     "research_domain": "Primary academic discipline or interdisciplinary area",
     "research_objective": "Main research objective",
+    "core_research_focus": "Central application, problem, or subject being investigated",
+    "core_approaches_and_concepts": [
+        "Main technical approach or concept 1",
+        "Main technical approach or concept 2"
+    ],
+    "supporting_topics": [
+        "Supporting research topic 1",
+        "Supporting research topic 2"
+    ],
     "subtopics": [
         "Subtopic 1",
         "Subtopic 2"
     ],
+    "core_search_queries": [
+        "Search query focused on the central research subject"
+    ],
+    "supporting_search_queries": [
+        "Search query focused on a supporting topic while retaining the central research context"
+    ],
     "search_queries": [
-        "Academic search query 1",
-        "Academic search query 2"
+        "Combined core and supporting search query 1",
+        "Combined core and supporting search query 2"
     ],
     "inclusion_criteria": [
         "Inclusion criterion 1"
@@ -47,14 +64,50 @@ Use exactly this structure:
     ]
 }
 
-Rules:
+IMPORTANT RULES:
 
-- Infer the primary research domain from the research question.
-- Use an appropriate academic discipline or "Interdisciplinary"
+CORE RESEARCH FOCUS:
+- Identify the actual application, problem, or subject
+  being investigated.
+- Do not confuse the technical method with the application domain.
+- Keep the focus specific to the research question.
+
+CORE APPROACHES AND CONCEPTS:
+- Identify the main technologies, methods, algorithms,
+  theories, or approaches explicitly relevant to the question.
+- Include technical concepts that help identify relevant research.
+- Do not add unrelated technologies.
+
+SUPPORTING TOPICS:
+- Identify secondary research dimensions.
+- These may include evaluation, limitations, implementation,
+  ethics, privacy, usability, or other relevant subjects.
+- Include only topics that meaningfully support the central question.
+- Do not let supporting topics replace the central research focus.
+
+SEARCH QUERIES:
+- Generate 3 to 5 core search queries.
+- Core queries must connect the central research focus
+  with its main approaches or concepts.
+- Generate 2 to 4 supporting search queries.
+- Supporting queries must retain the central research context
+  whenever possible.
+- Avoid generic queries that could retrieve research
+  from unrelated application domains.
+- The search_queries field must contain all core and
+  supporting search queries without duplicates.
+- Put core queries before supporting queries.
+
+SUBTOPICS:
+- Generate 4 to 6 focused academic subtopics.
+- Include both central and relevant supporting dimensions.
+
+GENERAL RULES:
+- Infer the academic domain from the research question.
+- Use an appropriate discipline or "Interdisciplinary"
   when the question spans multiple fields.
-- Do not assume a fixed list of domains or prioritize any one discipline.
-- Generate 4 to 6 subtopics.
-- Generate 4 to 6 academic search queries.
+- Do not assume a fixed list of domains.
+- Do not prioritize any particular application domain.
 - Generate relevant inclusion and exclusion criteria.
 - Keep queries suitable for academic databases.
 - Do not invent existing papers or research findings.
@@ -69,7 +122,6 @@ def extract_json(response: str) -> dict:
 
     response = response.strip()
 
-    # Remove optional Markdown code fences.
     response = re.sub(
         r"^```(?:json)?\s*",
         "",
@@ -84,7 +136,6 @@ def extract_json(response: str) -> dict:
 
     except json.JSONDecodeError:
 
-        # Try extracting the first complete JSON object.
         match = re.search(r"\{.*\}", response, re.DOTALL)
 
         if not match:
@@ -101,44 +152,102 @@ def extract_json(response: str) -> dict:
             )
 
 
+def normalize_plan(plan: dict) -> dict:
+    """
+    Normalize the plan and provide backward-compatible defaults
+    for fields that may be missing from older model responses.
+    """
+
+    if not isinstance(plan, dict):
+        raise ValueError("Planning Agent returned an invalid plan.")
+
+    objective = plan.get("research_objective", "")
+
+    if not isinstance(objective, str):
+        objective = ""
+
+    # Preserve compatibility with the original plan structure.
+    plan.setdefault(
+        "core_research_focus",
+        objective.strip()
+    )
+
+    plan.setdefault(
+        "core_approaches_and_concepts",
+        plan.get("subtopics", [])
+    )
+
+    plan.setdefault("supporting_topics", [])
+
+    plan.setdefault(
+        "core_search_queries",
+        plan.get("search_queries", [])
+    )
+
+    plan.setdefault("supporting_search_queries", [])
+
+    # Keep the original search_queries field available to
+    # existing Discovery Agent callers.
+    combined_queries = (
+        plan["core_search_queries"]
+        + plan["supporting_search_queries"]
+    )
+
+    if not plan.get("search_queries"):
+        plan["search_queries"] = combined_queries
+    else:
+        plan["search_queries"] = list(
+            dict.fromkeys(
+                plan["search_queries"] + combined_queries
+            )
+        )
+
+    return plan
+
+
 def validate_plan(plan: dict) -> dict:
 
-    required_fields = [
+    plan = normalize_plan(plan)
+
+    required_string_fields = [
         "research_domain",
         "research_objective",
+        "core_research_focus"
+    ]
+
+    required_list_fields = [
+        "core_approaches_and_concepts",
+        "supporting_topics",
         "subtopics",
+        "core_search_queries",
+        "supporting_search_queries",
         "search_queries",
         "inclusion_criteria",
         "exclusion_criteria",
         "expected_outputs"
     ]
 
-    for field in required_fields:
+    for field in required_string_fields:
 
-        if field not in plan:
+        value = plan.get(field)
+
+        if not isinstance(value, str) or not value.strip():
             raise ValueError(
-                f"Missing planning field: {field}"
+                f"Invalid or missing planning field: {field}"
             )
 
-    if (
-        not isinstance(plan["research_domain"], str)
-        or not plan["research_domain"].strip()
-    ):
-        raise ValueError("Invalid research domain.")
+    for field in required_list_fields:
 
-    if not isinstance(plan["research_objective"], str):
-        raise ValueError("Invalid research objective.")
+        value = plan.get(field)
 
-    for field in required_fields[2:]:
-
-        if not isinstance(plan[field], list):
+        if not isinstance(value, list):
             raise ValueError(
                 f"{field} must be a list."
             )
 
         if not all(
             isinstance(item, str) and item.strip()
-            for item in plan[field]
+            for item in value
         ):
             raise ValueError(
                 f"{field} contains invalid entries."
@@ -147,15 +256,44 @@ def validate_plan(plan: dict) -> dict:
     if not plan["subtopics"]:
         raise ValueError("No research subtopics generated.")
 
+    if not plan["core_approaches_and_concepts"]:
+        raise ValueError(
+            "No core approaches or concepts generated."
+        )
+
+    if not plan["core_search_queries"]:
+        raise ValueError(
+            "No core search queries generated."
+        )
+
     if not plan["search_queries"]:
         raise ValueError("No search queries generated.")
+
+    # Remove duplicate queries while preserving their order.
+    plan["core_search_queries"] = list(
+        dict.fromkeys(plan["core_search_queries"])
+    )
+
+    plan["supporting_search_queries"] = list(
+        dict.fromkeys(plan["supporting_search_queries"])
+    )
+
+    plan["search_queries"] = list(
+        dict.fromkeys(
+            plan["core_search_queries"]
+            + plan["supporting_search_queries"]
+        )
+    )
 
     return plan
 
 
 def create_research_plan(research_question: str) -> dict:
 
-    if not research_question or len(research_question.strip()) < 10:
+    if (
+        not research_question
+        or len(research_question.strip()) < 10
+    ):
         raise ValueError(
             "Research question must contain at least 10 characters."
         )
@@ -166,6 +304,9 @@ Create a structured academic research plan for this question:
 <research_question>
 {research_question.strip()}
 </research_question>
+
+Carefully distinguish the central research application
+from its technical approaches and supporting topics.
 
 Return the plan using the required JSON structure.
 """
